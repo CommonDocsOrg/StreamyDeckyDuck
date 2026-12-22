@@ -159,6 +159,7 @@ Only add plugins you trust.
 The app loads them only from its own `plugins` folder and that of an installed copy's user, and never downloads any.
 
 A plugin that throws, or does not respond for 5 seconds, is stopped. Its keys then say so, and pressing one starts it again.
+If it was only slow, for example because the PC is short of memory, the app starts it again by itself, up to three times.
 
 To add one that is already built, put its folder in the plugins folder (right-click the duck > Open plugins folder; for a copy built from
 source it is `app\plugins`) and start the app again.

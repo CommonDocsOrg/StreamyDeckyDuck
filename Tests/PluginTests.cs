@@ -272,6 +272,122 @@ public sealed class PluginTests : IDisposable
         }
     }
 
+    /// <summary>A plugin that stalls in Start as long as the test wants, and counts its runs.</summary>
+    private sealed class Stalling : IDisposable
+    {
+        public readonly ManualResetEventSlim MayGoOn = new();
+        public int Starts, Stops, Running;
+
+        public void Start(IPluginHost host)
+        {
+            Interlocked.Increment(ref Starts);
+            Interlocked.Increment(ref Running);
+            host.SetKey("key", Plain(Color.Red));
+            MayGoOn.Wait();
+            Interlocked.Decrement(ref Running);
+        }
+
+        public void Dispose() => MayGoOn.Set();
+    }
+
+    [Fact]
+    public void AfterAStallThePluginComesBackButOnlyWhenTheOldRunIsOver()
+    {
+        using var stalling = new Stalling();
+        var plugin = Install(stalling.Start, () => stalling.Stops++);
+        Until(() => stalling.Running == 1);
+        Pass(6000);
+        Assert.Contains("did not respond for 5 seconds while starting", plugin.Error);
+        Assert.True(plugin.WillRetry);
+        Pass(600_000); // stuck for ten minutes: no second run beside it
+        Assert.Equal(1, stalling.Starts);
+        stalling.MayGoOn.Set();
+        Until(() => plugin.Session!.HasEnded);
+        Assert.True(Logged("starting did end, after"));
+        Pass(4500);
+        Assert.Equal(1, stalling.Starts);
+        Pass(1000);
+        Until(() => stalling.Starts == 2 && Shows(Key, Color.Red));
+        Assert.Null(plugin.Error);
+        Assert.Equal(1, stalling.Stops);
+    }
+
+    [Fact]
+    public void RetriesTakeLongerAndEndButThePressStillWorks()
+    {
+        var starts = 0;
+        var plugin = Install(_ =>
+        {
+            starts++;
+            throw new OutOfMemoryException("no memory");
+        });
+        Until(() => plugin.Session?.HasEnded == true);
+        foreach (var (wait, expected) in new[] { (5000, 2), (30_000, 3), (120_000, 4) })
+        {
+            Pass(wait - 2500);
+            Assert.Equal(expected - 1, starts);
+            Pass(3000);
+            Until(() => starts == expected && plugin.Session!.HasEnded);
+        }
+
+        Assert.False(plugin.WillRetry);
+        Pass(3_600_000);
+        Assert.Equal(4, starts);
+        deck.Tap(Key);
+        Until(() => starts == 5);
+    }
+
+    [Fact]
+    public void AMistakeInThePluginIsNotRetried()
+    {
+        var starts = 0;
+        var plugin = Install(_ =>
+        {
+            starts++;
+            throw new InvalidOperationException("oh");
+        });
+        Until(() => plugin.Error is not null);
+        Pass(600_000);
+        Assert.Equal(1, starts);
+    }
+
+    [Fact]
+    public void PressingAgainAndAgainDoesNotCollectStuckRuns()
+    {
+        using var stalling = new Stalling();
+        var plugin = Install(stalling.Start);
+        for (var i = 0; i < 8; i++)
+        {
+            var expected = Math.Min(i + 1, InstalledPlugin.MostStuck);
+            Until(() => stalling.Running == expected);
+            Pass(6000);
+            Assert.NotNull(plugin.Error);
+            deck.Tap(Key);
+        }
+
+        Assert.Equal(InstalledPlugin.MostStuck, stalling.Starts);
+        Assert.True(Logged("still stuck"));
+        stalling.MayGoOn.Set();
+        Until(() => stalling.Running == 0);
+    }
+
+    [Fact]
+    public void TimeInWhichTheAppItselfStoodStillIsNotBlamedOnThePlugin()
+    {
+        using var stalling = new Stalling();
+        var plugin = Install(stalling.Start);
+        Until(() => stalling.Running == 1);
+        for (var i = 0; i < 4; i++)
+        {
+            time.Pass(3_600_000); // the PC slept
+            controller.Tick();
+        }
+
+        Assert.Null(plugin.Error);
+        Pass(6000);
+        Assert.NotNull(plugin.Error);
+    }
+
     [Fact]
     public void RepeatedWorkPausesWhileItsPageIsNotVisible()
     {

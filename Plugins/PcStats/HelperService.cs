@@ -12,6 +12,8 @@ namespace PcStats;
 /// <param name="shipped">The helper's program that came with the app. The service runs a copy of it in Program Files.</param>
 internal sealed class HelperService(string shipped) : IHelperService
 {
+    private readonly Lazy<string?> shippedVersion = new(() => VersionOf(shipped)); // it cannot change while the app runs
+
     private const uint QueryStatus = 0x4, StartRight = 0x10;
 
     private static readonly string Installed = Path.Combine(
@@ -26,7 +28,7 @@ internal sealed class HelperService(string shipped) : IHelperService
         }
     }
 
-    public bool IsOutdated => VersionOf(Installed) != VersionOf(shipped);
+    public bool IsOutdated => VersionOf(Installed) != shippedVersion.Value;
 
     public bool Start()
     {

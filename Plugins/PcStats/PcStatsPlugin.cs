@@ -14,12 +14,15 @@ public sealed class PcStatsPlugin : DeckPlugin
 
     private Theme Theme => host.Theme;
 
+    /// <summary>Tests replace it.</summary>
+    internal IHelperService? Service { get; init; }
+
     public override void Start(IPluginHost pluginHost)
     {
         host = pluginHost;
         reader = new HardwareReader(host.Time);
         var helper = new HelperService(Path.Combine(Path.GetDirectoryName(typeof(PcStatsPlugin).Assembly.Location)!, "helper", SensorFeed.FileName));
-        client = new SensorClient(helper, SensorFeed.PipeName, host.Log);
+        client = new SensorClient(Service ?? helper, SensorFeed.PipeName, host.Log);
         host.SetAction("turnOn", () => ChangeHelper(helper.Install));
         host.SetAction("remove", () => ChangeHelper(helper.Remove));
         ShowKey([]);
@@ -30,10 +33,11 @@ public sealed class PcStatsPlugin : DeckPlugin
         host.Every(interval, async () => ShowPage(await Read()), whileVisible: "stats");
         host.Every(interval, async () => ShowKey(await Read()), whileVisible: "open");
         host.Every(TimeSpan.FromHours(1), async () => Offer(await Read()));
-        host.Every(TimeSpan.FromSeconds(1), () =>
+        host.Every(TimeSpan.FromSeconds(1), async () =>
         {
-            host.SetNote("helper", string.Join(" ", new[] { setup, client.Status }.OfType<string>()));
-            return Task.CompletedTask;
+            // This asks Windows and reads files, which takes seconds on a PC that is short of memory.
+            var status = await Task.Run(() => client.Status);
+            host.SetNote("helper", string.Join(" ", new[] { setup, status }.OfType<string>()));
         });
     }
 

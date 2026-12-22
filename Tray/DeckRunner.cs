@@ -56,7 +56,16 @@ public sealed class DeckRunner(
     /// <summary>True if a deck was just connected.</summary>
     private bool CheckConnection()
     {
-        var elgato = isElgatoAppRunning();
+        bool elgato;
+        try
+        {
+            elgato = isElgatoAppRunning();
+        }
+        catch (OutOfMemoryException)
+        {
+            return false; // the PC is short of memory: keep the deck going, and look again soon
+        }
+
         if (deck is not null && (elgato || unplugged))
         {
             Close();

@@ -30,11 +30,17 @@ internal sealed class PluginSession : IPluginHost
     public const int KeySize = 72;
     private static readonly TimeSpan CallLimit = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// The most that counts between two looks at a plugin. If the app itself could not run, because the PC slept or was
+    /// overloaded, the plugin could not either, and must not be blamed for that time.
+    /// </summary>
+    private static readonly TimeSpan LongestLook = TimeSpan.FromSeconds(1);
+
     private readonly PluginManifest manifest;
     private readonly PluginServices services;
     private readonly PluginSetup setup;
     private readonly Dictionary<string, DrawnBars> bars = [];
-    private readonly BlockingCollection<Action> calls = [];
+    private readonly BlockingCollection<(string What, Action Action)> calls = [];
     private readonly CancellationTokenSource stopping = new();
     private readonly Lock gate = new();
     private readonly Dictionary<string, DrawnTile> keys = [];
@@ -45,7 +51,12 @@ internal sealed class PluginSession : IPluginHost
     private readonly Dictionary<string, JsonElement> defaults = [];
     private readonly List<Repeat> repeats = [];
     private DeckPlugin? plugin;
-    private long callStarted; // 0 between calls
+    private int callNumber; // odd during a call
+    private volatile string calling = "";
+    private int watchedCall;
+    private TimeSpan watchedFor;
+    private long lastLook;
+    private volatile bool hasEnded;
     private int versions;
 
     public PluginSession(
@@ -56,7 +67,8 @@ internal sealed class PluginSession : IPluginHost
         this.services = services;
         Theme = theme;
         Stopping = stopping.Token;
-        Call(() =>
+        lastLook = services.Time.GetTimestamp();
+        Call("starting", () =>
         {
             plugin = create();
             plugin.Start(this);
@@ -66,6 +78,12 @@ internal sealed class PluginSession : IPluginHost
 
     /// <summary>Why the plugin was stopped, or null while it is fine.</summary>
     public string? Error { get; private set; }
+
+    /// <summary>It was stopped by something that may pass, such as a PC that is too busy, and not by a mistake in the plugin.</summary>
+    public bool MayRecover { get; private set; }
+
+    /// <summary>All its calls have returned, so nothing of it is left running.</summary>
+    public bool HasEnded => hasEnded;
 
     public Theme Theme { get; }
     public CancellationToken Stopping { get; }
@@ -127,7 +145,7 @@ internal sealed class PluginSession : IPluginHost
     {
         if (tile.Press is { } press)
         {
-            Call(press);
+            Call($"pressing \"{tile.Name}\"", press);
         }
     }
 
@@ -142,7 +160,7 @@ internal sealed class PluginSession : IPluginHost
 
         if (action is not null)
         {
-            Call(action);
+            Call($"the action \"{setting}\"", action);
         }
 
         return action is not null;
@@ -152,6 +170,7 @@ internal sealed class PluginSession : IPluginHost
     public void Tick(IReadOnlySet<string> visible)
     {
         List<Repeat> due = [];
+        var isHanging = LookForHang();
         lock (gate)
         {
             if (Error is not null)
@@ -159,7 +178,7 @@ internal sealed class PluginSession : IPluginHost
                 return;
             }
 
-            if (!IsHanging())
+            if (!isHanging)
             {
                 foreach (var repeat in repeats)
                 {
@@ -177,36 +196,47 @@ internal sealed class PluginSession : IPluginHost
             }
         }
 
-        if (IsHanging())
+        if (isHanging)
         {
-            Fail($"it did not respond for {CallLimit.TotalSeconds} seconds");
+            Fail($"it did not respond for {CallLimit.TotalSeconds} seconds while {calling}", mayRecover: true);
         }
 
         foreach (var repeat in due)
         {
-            Call(() => Run(repeat));
+            Call($"doing its repeated work ({(repeat.WhileVisible is { } view ? $"\"{view}\", " : "")}every {repeat.Interval.TotalSeconds:0.#} s)", () => Run(repeat));
         }
     }
 
     /// <summary>Ends the session without waiting for the plugin.</summary>
     public void End()
     {
-        Call(() => plugin?.Stop());
+        Call("stopping", () => plugin?.Stop());
         calls.CompleteAdding();
         stopping.CancelAsync();
     }
 
-    private bool IsHanging()
+    private bool LookForHang()
     {
-        var started = Interlocked.Read(ref callStarted);
-        return started != 0 && services.Time.GetElapsedTime(started) > CallLimit;
+        var passed = services.Time.GetElapsedTime(lastLook);
+        lastLook = services.Time.GetTimestamp();
+        var call = Volatile.Read(ref callNumber);
+        if (call != watchedCall)
+        {
+            (watchedCall, watchedFor) = (call, TimeSpan.Zero);
+        }
+        else
+        {
+            watchedFor += passed < LongestLook ? passed : LongestLook;
+        }
+
+        return call % 2 != 0 && watchedFor > CallLimit;
     }
 
-    private void Call(Action call)
+    private void Call(string what, Action call)
     {
         try
         {
-            calls.Add(call);
+            calls.Add((what, call));
         }
         catch (InvalidOperationException)
         {
@@ -217,20 +247,29 @@ internal sealed class PluginSession : IPluginHost
     private void RunCalls()
     {
         SynchronizationContext.SetSynchronizationContext(new Context(this));
-        foreach (var call in calls.GetConsumingEnumerable())
+        foreach (var (what, call) in calls.GetConsumingEnumerable())
         {
-            Interlocked.Exchange(ref callStarted, services.Time.GetTimestamp());
+            var started = services.Time.GetTimestamp();
+            calling = what;
+            Interlocked.Increment(ref callNumber);
+            var wasRunning = Error is null;
             try
             {
                 call();
             }
             catch (Exception ex)
             {
-                Fail(ex.Message);
+                Fail(ex);
             }
 
-            Interlocked.Exchange(ref callStarted, 0);
+            Interlocked.Increment(ref callNumber);
+            if (wasRunning && Error is not null && services.Time.GetElapsedTime(started) is var took && took > CallLimit)
+            {
+                services.Log($"Plugin {manifest.Name}: {what} did end, after {took.TotalSeconds:0} seconds");
+            }
         }
+
+        hasEnded = true;
     }
 
     private void Run(Repeat repeat)
@@ -254,12 +293,14 @@ internal sealed class PluginSession : IPluginHost
 
             if (finished.Exception?.InnerException is { } problem && !Stopping.IsCancellationRequested)
             {
-                Fail(problem.Message);
+                Fail(problem);
             }
         }
     }
 
-    private void Fail(string reason)
+    private void Fail(Exception problem) => Fail(problem.Message, mayRecover: problem is OutOfMemoryException);
+
+    private void Fail(string reason, bool mayRecover)
     {
         lock (gate)
         {
@@ -268,6 +309,7 @@ internal sealed class PluginSession : IPluginHost
                 return;
             }
 
+            MayRecover = mayRecover;
             Error = reason;
         }
 
@@ -492,7 +534,7 @@ internal sealed class PluginSession : IPluginHost
     /// <summary>Brings the plugin's code back to its thread after an await.</summary>
     private sealed class Context(PluginSession session) : SynchronizationContext
     {
-        public override void Post(SendOrPostCallback callback, object? state) => session.Call(() => callback(state));
+        public override void Post(SendOrPostCallback callback, object? state) => session.Call("going on after waiting", () => callback(state));
         public override void Send(SendOrPostCallback callback, object? state) => throw new NotSupportedException();
         public override SynchronizationContext CreateCopy() => this;
     }

@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
@@ -20,7 +21,7 @@
     <!-- Plugins are loaded from their DLLs, so their logic is compiled in to test it directly. -->
     <Compile Include="..\Plugins\TopApps\Usage.cs" LinkBase="TopApps" />
     <Compile Include="..\Plugins\PcStats\Reading.cs" LinkBase="PcStats" />
-    <Compile Include="..\Plugins\PcStats\SensorFeed.cs;..\Plugins\PcStats\SensorClient.cs;..\Plugins\PcStats\HelperService.cs;..\Plugins\PcStats\HelperReadings.cs" LinkBase="PcStats" />
+    <Compile Include="..\Plugins\PcStats\SensorFeed.cs;..\Plugins\PcStats\SensorClient.cs;..\Plugins\PcStats\HelperService.cs;..\Plugins\PcStats\HelperReadings.cs;..\Plugins\PcStats\HardwareReader.cs;..\Plugins\PcStats\PcStatsPlugin.cs" LinkBase="PcStats" />
     <Compile Include="..\SensorHelper\SensorServer.cs" LinkBase="SensorHelper" />
   </ItemGroup>
 

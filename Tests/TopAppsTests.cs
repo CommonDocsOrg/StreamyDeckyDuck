@@ -198,11 +198,39 @@ public sealed class TopAppsTests
             Assert.DoesNotContain("\"x\"", File.ReadAllText(data));
             Assert.Contains(plugin.Choices("excluded"), choice => choice.Label == "C");
 
+            // Windows does not answer for a long time, as when the app in front hangs or memory is short. Nothing may stop or be lost.
+            var counted = File.ReadAllText(data);
+            using (var answers = new ManualResetEventSlim())
+            using (var asked = new ManualResetEventSlim())
+            {
+                windows.Stall = () =>
+                {
+                    asked.Set();
+                    answers.Wait();
+                };
+                Until(() => asked.IsSet);
+                for (var i = 0; i < 60_000 / 20; i++)
+                {
+                    time.Pass(20);
+                    controller.Tick();
+                }
+
+                Assert.Null(plugin.Error);
+                Assert.Contains("C", Names());
+                Assert.Equal(counted, File.ReadAllText(data));
+                windows.Stall = () => { };
+                answers.Set();
+                Use("t");
+                Use("b");
+                Until(() => File.ReadAllText(data).Contains("\"t\""));
+                Assert.Null(plugin.Error);
+            }
+
             Assert.True(plugin.RunAction("clear"));
             Until(() => plugin.Choices("excluded").All(choice => choice.Label != "C")); // offered again without what was counted
             lock (log)
             {
-                Assert.DoesNotContain(log, line => line.Contains("stopped"));
+                Assert.DoesNotContain(log, line => line.Contains("Top apps stopped")); // others may: a minute passed in no time
             }
 
             string Names() => string.Join(",", Enumerable.Range(1, 4).Select(i => plugin.Session?.Key($"app{i}")?.Name ?? "?"));

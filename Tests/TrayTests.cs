@@ -206,6 +206,24 @@ public sealed class TrayTests : IDisposable
         }
     }
 
+    [Fact]
+    public void ShortageOfMemoryDoesNotDisconnectTheDeck()
+    {
+        var isShort = false;
+        var deck = new FakeDeck();
+        var runner = new DeckRunner(controller, () => deck, () => isShort ? throw new OutOfMemoryException() : false, time, Log);
+        runner.Step();
+        isShort = true;
+        for (var i = 0; i < 5; i++)
+        {
+            time.Pass(3000);
+            runner.Step();
+        }
+
+        Assert.Contains("Connected", runner.Status);
+        runner.Close();
+    }
+
     // ---- Changing settings
 
     [Fact]

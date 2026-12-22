@@ -295,6 +295,10 @@ See `Aurora` in the examples folder. It moves only once a second: every key that
 - An exception from any call, or from the task of an `Every`, stops the plugin. So does taking too long. The others carry on.
 - Its keys then show "stopped, press to retry", Settings > Plugins shows the reason, and the log has `Plugin <name> stopped: <reason>`.
   Pressing the key starts the plugin again.
+- After a stall or a shortage of memory, which may pass, the app starts the plugin again by itself: 5 seconds after the slow call has ended, then after
+  30 seconds, then after 2 minutes, and then only by a press. It never does so after another exception.
+- **On a busy PC, anything that asks Windows or the disk can take many seconds:** files, icons, `GetRunningApps()`. In `Start` that is fine for a little.
+  In repeated work use `host.Every(interval, () => Task.Run(Update))`: members of `host` work from there too. Check `host.Stopping` before you save.
 - So catch what you expect, such as `HttpRequestException` while offline, and show it on the key. Do not catch everything: a mistake that stops
   the plugin is easy to find.
 
@@ -589,7 +593,7 @@ up. Anything else your plugin does by itself, such as a web request or writing a
 | `"apps" needs a page to open` | Add one to `"pages"`, and check `"appPage"` |
 | `"takeOver" of page "p" needs a "reason", which the user sees` | Say why the page cannot do without. The same for `"hideHome"` |
 | `the page "p" declares "takeOver" but never calls SetBars("p", ...)` | Remove `"takeOver"`, or call it in `Start` |
-| `it did not respond for 5 seconds` | Something blocks. Use `await`, or `Task.Run` |
+| `it did not respond for 5 seconds while ...` | Something in that call blocks. Use `await`, or `Task.Run` |
 
 Other things that go wrong:
 

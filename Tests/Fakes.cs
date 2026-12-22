@@ -73,7 +73,14 @@ internal sealed class FakeWindows : IWindowsActions
 
     public AppInfo? Front;
     public IReadOnlyList<AppInfo> Running = [], Pinned = [], Installed = [];
-    public AppInfo? ForegroundApp() => Front;
+    /// <summary>Runs inside calls to Windows, to make them slow.</summary>
+    public Action Stall = () => { };
+
+    public AppInfo? ForegroundApp()
+    {
+        Stall();
+        return Front;
+    }
 
     /// <summary>The program in front, such as "notepad.exe". "desktop" is the shell, and null is nothing at all.</summary>
     public volatile string? FrontProgram;

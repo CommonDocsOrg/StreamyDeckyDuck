@@ -26,7 +26,20 @@ public sealed record PluginSetup(bool Enabled, IReadOnlyDictionary<string, JsonE
 /// <summary>An installed plugin, running or not.</summary>
 public sealed class InstalledPlugin(PluginManifest manifest, Func<DeckPlugin> create, PluginServices services)
 {
+    /// <summary>How long to wait before each new try after a stall. After the last, only the user can start the plugin again.</summary>
+    internal static readonly IReadOnlyList<TimeSpan> RetryAfter = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)];
+
+    /// <summary>After running this long, a new stall counts as the first again.</summary>
+    internal static readonly TimeSpan IsWellAfter = TimeSpan.FromMinutes(10);
+
+    /// <summary>A call that never returns keeps its thread, and nothing can end that. So this many are the limit.</summary>
+    internal const int MostStuck = 3;
+
+    private readonly List<PluginSession> ending = [];
     private Theme theme = new();
+    private int retries;
+    private long since; // when the session started, or when it had ended after a stall
+    private bool isWaiting;
 
     internal PluginSetup Setup { get; private set; } = PluginSetup.Default;
 
@@ -37,6 +50,9 @@ public sealed class InstalledPlugin(PluginManifest manifest, Func<DeckPlugin> cr
 
     /// <summary>Why the plugin stopped, or null.</summary>
     public string? Error => Session?.Error;
+
+    /// <summary>It has stopped, but will be started again without the user.</summary>
+    internal bool WillRetry => Session is { Error: not null, MayRecover: true } && retries < RetryAfter.Count;
 
     public IReadOnlyList<Choice> Choices(string setting) => Session?.Choices(setting) ?? [];
 
@@ -61,9 +77,67 @@ public sealed class InstalledPlugin(PluginManifest manifest, Func<DeckPlugin> cr
         Restart();
     }
 
+    /// <summary>The user wants to try it again.</summary>
+    internal void Retry()
+    {
+        ending.RemoveAll(session => session.HasEnded);
+        if (ending.Count + (Session is { HasEnded: false } ? 1 : 0) >= MostStuck)
+        {
+            services.Log($"Plugin {manifest.Name} is not started again, because {MostStuck} earlier runs of it are still stuck. Restart the app");
+            return;
+        }
+
+        Restart();
+    }
+
+    internal void Tick(IReadOnlySet<string> visible)
+    {
+        if (Session is not { } session)
+        {
+            return;
+        }
+
+        session.Tick(visible);
+        if (session.Error is null)
+        {
+            if (retries > 0 && services.Time.GetElapsedTime(since) >= IsWellAfter)
+            {
+                retries = 0;
+            }
+
+            return;
+        }
+
+        // Only when the old run is really over: so no try can add a stuck thread, or save something older over something newer.
+        if (!WillRetry || !session.HasEnded)
+        {
+            return;
+        }
+
+        if (!isWaiting)
+        {
+            isWaiting = true;
+            since = services.Time.GetTimestamp();
+        }
+        else if (services.Time.GetElapsedTime(since) >= RetryAfter[retries])
+        {
+            var retry = retries + 1;
+            services.Log($"Plugin {manifest.Name} is started again (try {retry} of {RetryAfter.Count})");
+            Restart();
+            retries = retry;
+        }
+    }
+
     internal void Restart()
     {
-        Session?.End();
+        if (Session is { } old)
+        {
+            old.End();
+            ending.Add(old);
+            ending.RemoveAll(session => session.HasEnded);
+        }
+
+        (retries, isWaiting, since) = (0, false, services.Time.GetTimestamp());
         Session = Setup.Enabled ? new PluginSession(manifest, create, Setup, theme, services) : null;
     }
 
@@ -144,7 +218,7 @@ public sealed class PluginManager
     {
         foreach (var plugin in plugins.Values)
         {
-            plugin.Session?.Tick(visible.Where(v => v.Plugin == plugin.Manifest.Id).Select(v => v.View).ToHashSet());
+            plugin.Tick(visible.Where(v => v.Plugin == plugin.Manifest.Id).Select(v => v.View).ToHashSet());
         }
     }
 

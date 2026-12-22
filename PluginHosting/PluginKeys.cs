@@ -19,14 +19,14 @@ internal sealed class PluginKey(InstalledPlugin plugin, PluginView view, Theme t
     public string Name => view.Label;
 
     public string Content => plugin.Session is null ? "off"
-        : plugin.Error is not null ? "error"
+        : plugin.Error is not null ? $"error {plugin.WillRetry}"
         : $"{plugin.Session.GetHashCode()}/{Tile?.Version}";
 
     public void Press()
     {
         if (plugin.Error is not null)
         {
-            plugin.Restart();
+            plugin.Retry();
         }
         else if (Tile is { } tile)
         {
@@ -57,7 +57,7 @@ internal sealed class PluginPageKey(InstalledPlugin plugin, PluginView page, Plu
         get
         {
             var tiles = Tiles;
-            return plugin.Error is not null ? "error"
+            return plugin.Error is not null ? $"error {plugin.WillRetry}"
                 : tiles is null ? "loading"
                 : IsMoreKey(tiles) ? $"more {Part(tiles)}/{Parts(tiles)}"
                 : $"{plugin.Session!.GetHashCode()}/{Tile(tiles)?.Version}";
@@ -71,7 +71,7 @@ internal sealed class PluginPageKey(InstalledPlugin plugin, PluginView page, Plu
         {
             if (place == 0)
             {
-                plugin.Restart();
+                plugin.Retry();
             }
         }
         else if (IsMoreKey(tiles))
@@ -134,7 +134,7 @@ internal static class PluginPicture
             g.DrawRectangle(edge, 3, 3, 66, 66);
             g.DrawText(label, new RectangleF(6, 6, 60, 18), 13, FontStyle.Bold, theme.GridText, wrap: false);
             g.DrawText("stopped", new RectangleF(6, 25, 60, 18), 14, FontStyle.Bold, theme.BarIcon, wrap: false);
-            g.DrawText("press to retry", new RectangleF(6, 45, 60, 20), 11, FontStyle.Regular, theme.GridText, wrap: false);
+            g.DrawText(plugin.WillRetry ? "back soon" : "press to retry", new RectangleF(6, 45, 60, 20), 11, FontStyle.Regular, theme.GridText, wrap: false);
         });
     }
 }
