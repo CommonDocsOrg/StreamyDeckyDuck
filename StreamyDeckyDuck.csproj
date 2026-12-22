@@ -8,11 +8,27 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- What people see is the second one. Change both, and the number in installer\setup.iss. -->
+    <Version>0.0.1</Version>
+    <InformationalVersion>Super Alpha 0.01</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ApplicationIcon>installer\duck.ico</ApplicationIcon>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <Copyright>Copyright (C) 2026 StreamyDeckyDuck contributors</Copyright>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <DefaultItemExcludes>$(DefaultItemExcludes);Tests/**;Contracts/**;Plugins/**;SensorHelper/**;app/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tests/**;Contracts/**;Plugins/**;SensorHelper/**;Examples/**;installer/**;app/**;dist/**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <!-- For the setup program: brings .NET along, and what is needed to write plugins. See installer\make-installer.ps1. -->
+  <PropertyGroup Condition="'$(Installer)' == 'true'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Installer)' == 'true'">
+    <None Include="docs/plugin-guide.md" Link="plugin-kit/plugin-guide.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Examples/**" Exclude="Examples/**/bin/**;Examples/**/obj/**" Link="plugin-kit/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="StreamyDeckyDuck.Tests" />
@@ -24,6 +40,7 @@
   <ItemGroup>
     <!-- Anyone who gets the built app must get these too. -->
     <None Include="LICENSE;THIRD-PARTY-NOTICES.md;licenses/**" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
+    <None Update="deck-settings.sample.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="licenses/**" Link="licenses/%(Filename)%(Extension)" />
   </ItemGroup>
 

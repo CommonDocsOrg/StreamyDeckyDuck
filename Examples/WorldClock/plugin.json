@@ -1,0 +1,14 @@
+{
+  "contract": 1,
+  "id": "world-clock",
+  "name": "World clock",
+  "version": "1.0",
+  "description": "The time in other places, on a key and a page.",
+  "entry": "WorldClock.dll",
+  "keys": [ { "id": "open", "label": "World clock" } ],
+  "pages": [ { "id": "clocks", "label": "World clock", "list": "zones" } ],
+  "settings": [
+    { "name": "zones", "label": "Places", "type": "picks", "default": [ "UTC", "Eastern Standard Time", "Tokyo Standard Time" ] },
+    { "name": "hours24", "label": "24-hour clock", "type": "toggle", "default": false }
+  ]
+}

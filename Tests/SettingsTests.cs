@@ -53,6 +53,41 @@ public class SettingsTests
         }
     }
 
+    [Fact]
+    public void InstalledCopyKeepsTheUsersThingsApart()
+    {
+        var root = Directory.CreateTempSubdirectory("deck-test");
+        try
+        {
+            var program = root.CreateSubdirectory("program").FullName;
+            File.WriteAllText(Path.Combine(root.FullName, SettingsFile.FileName), "another copy");
+            Assert.Null(Installation.Of(program).PluginFolder);
+            Assert.Equal(Path.Combine(root.FullName, SettingsFile.FileName), Installation.Of(program).FindSettings());
+
+            File.WriteAllText(Path.Combine(program, Installation.MarkerName), "Deck Test\r\n");
+            File.WriteAllText(Path.Combine(program, SettingsFile.SampleName), "sample");
+            var copy = Installation.Of(program, Path.Combine(root.FullName, "local"));
+            var folder = Path.Combine(root.FullName, "local", "Deck Test");
+            Assert.Equal(("Deck Test", folder), (copy.Name, copy.UserFolder));
+            Assert.Null(copy.FindSettings()); // never the other copy's without asking
+            Assert.Equal(Path.Combine(folder, SettingsFile.FileName), copy.CreateSettings());
+            Assert.Equal("sample", File.ReadAllText(copy.FindSettings()!));
+            Assert.True(Directory.Exists(copy.PluginFolder));
+            Assert.Throws<IOException>(() => copy.CreateSettings()); // never replaced
+
+            File.Delete(copy.FindSettings()!);
+            copy.CreateSettings(Path.Combine(root.FullName, SettingsFile.FileName));
+            Assert.Equal("another copy", File.ReadAllText(copy.FindSettings()!));
+
+            File.WriteAllText(Path.Combine(program, Installation.MarkerName), @"..\oops");
+            Assert.Equal("StreamyDeckyDuck", Installation.Of(program).Name);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
     private const string BeforePlugins = """
         { // a comment
           "weather": { "location": "Paris", "unit": "celsius" }, "somethingNew": { "a": [1] },

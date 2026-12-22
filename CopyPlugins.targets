@@ -10,4 +10,10 @@
     </MSBuild>
     <Copy SourceFiles="@(BuiltPluginFile)" DestinationFiles="$(OutDir)plugins\%(BuiltPluginFile.PluginFolder)%(Filename)%(Extension)" SkipUnchangedFiles="true" />
   </Target>
+  <Target Name="PublishPlugins" AfterTargets="Publish" Condition="'$(Installer)' == 'true'">
+    <ItemGroup>
+      <PluginToPublish Include="$(OutDir)plugins\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PluginToPublish)" DestinationFiles="$(PublishDir)plugins\%(RecursiveDir)%(Filename)%(Extension)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

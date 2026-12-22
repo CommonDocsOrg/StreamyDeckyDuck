@@ -109,6 +109,7 @@ internal sealed class SettingsWindow : Form
         brightness.AccessibleName = "Brightness";
         page.Controls.AddRange(
         [
+            ui.Note($"{Application.ProductVersion}. An early, unofficial test version."),
             ui.Heading("This PC"),
             startup,
             .. autostart.CanTurnOn ? Array.Empty<Control>() : [ui.Note("Only for the copy in the app folder. This one is in a build folder.")],

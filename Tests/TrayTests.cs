@@ -192,6 +192,7 @@ public sealed class TrayTests : IDisposable
             autostart.Set(true);
             Assert.True(autostart.IsOn);
             Assert.False(new Autostart(root, @"E:\x\bin\Debug\Deck.exe").IsOn);
+            Assert.False(new Autostart(root, @"E:\x y\app\Deck.exe", "Another name").IsOn);
             Assert.False(new Autostart(root, @"E:\x\bin\Debug\Deck.exe").CanTurnOn);
             autostart.Set(false);
             autostart.Set(false);

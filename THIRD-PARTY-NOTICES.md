@@ -30,11 +30,28 @@ Inside those libraries:
 - **minizip** (in MonoPosixHelper): Copyright (C) 1998-2010 Gilles Vollant, with changes Copyright (C) 2009-2010 Mathias Svensson.
   **zlib**: Copyright (C) Jean-loup Gailly and Mark Adler.
 
+## Only in the setup program and what it installs
+
+The setup program also brings .NET itself, so that it need not be installed, and is made with Inno Setup.
+
+| Component | License | Copyright | Source |
+| --- | --- | --- | --- |
+| .NET 10 runtime and Windows Forms, unchanged | MIT, and others: `licenses/Microsoft.NETCore.App-*.txt`, `licenses/Microsoft.WindowsDesktop.App-*.txt` | .NET Foundation and contributors | [dotnet](https://github.com/dotnet/dotnet) |
+| Inno Setup 6.7.3, in the setup and uninstall programs | `licenses/InnoSetup.txt` | 1997-2026 Jordan Russell, 2000-2026 Martijn Laan | [issrc](https://github.com/jrsoftware/issrc) |
+
+Those files are added when the setup program is made. Microsoft [says](https://github.com/dotnet/core/blob/main/license-information-windows.md)
+that its build of one of the .NET files, `coreclr.dll`, and .NET inside single-file programs such as the sensor helper, are under the
+[.NET Library License](https://dotnet.microsoft.com/dotnet_library_license.htm), not the MIT license. That is a license from Microsoft to
+you for those files. They are the platform that this app runs on, not part of its GPL-3.0 source.
+
+**Source code of this version:** <https://github.com/CommonDocsOrg/StreamyDeckyDuck/tree/v0.0.1>, with everything needed to make the same
+setup program.
+
 ## Not included
 
 - **PawnIO**, the driver that the optional sensor helper needs, is a separate program under GPL-2.0 or later with an exception.
   This project neither contains nor installs it. [Source](https://github.com/namazso/PawnIO).
-- **.NET 10** is installed separately.
+- **.NET 10**, if you build the app yourself: that copy uses the one on your PC.
 - Only used by the tests: xunit, xunit.analyzers and xunit.runner.visualstudio (Apache-2.0); Microsoft.NET.Test.Sdk,
   Microsoft.CodeCoverage, Microsoft.TestPlatform and Newtonsoft.Json (MIT).
 

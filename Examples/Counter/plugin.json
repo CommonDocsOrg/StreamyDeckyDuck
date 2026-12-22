@@ -1,0 +1,13 @@
+{
+  "contract": 1,
+  "id": "counter",
+  "name": "Counter",
+  "version": "1.0",
+  "description": "Counts how often you press its key.",
+  "entry": "Counter.dll",
+  "keys": [ { "id": "count", "label": "Counter" } ],
+  "settings": [
+    { "name": "total", "label": "Count", "type": "note" },
+    { "name": "reset", "label": "Start again at 0", "type": "action", "confirm": "Set the count back to 0?" }
+  ]
+}

@@ -26,4 +26,13 @@
 
   <Import Project="..\CopyPlugins.targets" />
 
+  <!-- Builds the examples of the plugin guide as someone outside this project would: against the app's folder. -->
+  <ItemGroup>
+    <ExampleProject Include="$(MSBuildThisFileDirectory)..\Examples\*\*.csproj" />
+  </ItemGroup>
+  <Target Name="BuildExamples" AfterTargets="Build">
+    <MSBuild Projects="@(ExampleProject)" Targets="Restore" Properties="Configuration=$(Configuration);DeckFolder=$(TargetDir.TrimEnd('\'));ForRestore=true" />
+    <MSBuild Projects="@(ExampleProject)" Targets="Build" Properties="Configuration=$(Configuration);DeckFolder=$(TargetDir.TrimEnd('\'));TreatWarningsAsErrors=true;OutDir=$(TargetDir)examples\%(ExampleProject.Filename)\" />
+  </Target>
+
 </Project>

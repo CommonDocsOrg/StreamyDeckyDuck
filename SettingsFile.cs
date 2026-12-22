@@ -39,23 +39,20 @@ public static partial class SettingsFile
     };
 
     /// <summary>
-    /// Looks beside the program, then in the folders above it, so it works from the project folder too. If there is no settings
-    /// file yet, it is made from the sample, beside the outermost one.
+    /// Looks beside the program, then in the folders above it, so it works from the project folder too. Null if there is none.
     /// </summary>
+    public static string? Find(string programFolder) =>
+        FoldersFrom(programFolder).Select(folder => Path.Combine(folder, FileName)).FirstOrDefault(File.Exists);
+
+    /// <summary>If there is no settings file yet, it is made from the sample, beside the outermost one.</summary>
     public static string FindOrCreate(string programFolder)
     {
-        var folders = new List<string>();
-        for (var folder = new DirectoryInfo(programFolder); folder is not null; folder = folder.Parent)
-        {
-            folders.Add(folder.FullName);
-        }
-
-        if (folders.Select(folder => Path.Combine(folder, FileName)).FirstOrDefault(File.Exists) is { } existing)
+        if (Find(programFolder) is { } existing)
         {
             return existing;
         }
 
-        var place = folders.LastOrDefault(folder => File.Exists(Path.Combine(folder, SampleName)));
+        var place = FoldersFrom(programFolder).LastOrDefault(folder => File.Exists(Path.Combine(folder, SampleName)));
         var path = Path.Combine(place ?? programFolder, FileName);
         if (place is not null)
         {
@@ -63,6 +60,14 @@ public static partial class SettingsFile
         }
 
         return path;
+    }
+
+    private static IEnumerable<string> FoldersFrom(string programFolder)
+    {
+        for (var folder = new DirectoryInfo(programFolder); folder is not null; folder = folder.Parent)
+        {
+            yield return folder.FullName;
+        }
     }
 
     /// <exception cref="FormatException">The file as a whole cannot be used.</exception>

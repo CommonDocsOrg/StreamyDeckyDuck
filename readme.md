@@ -3,6 +3,8 @@
 A Windows app that runs a 15-key Elgato Stream Deck without Elgato's software: a clock with the weather, media keys, app
 shortcuts, your most used apps, PC stats and plugins, with a settings window where you drag the keys into place.
 
+**Super Alpha 0.01: this is an early test version. Expect rough edges.**
+
 This is an unofficial project. It is not affiliated with, endorsed by or supported by Elgato or Corsair. "Elgato" and
 "Stream Deck" are their trademarks.
 
@@ -11,9 +13,31 @@ This is an unofficial project. It is not affiliated with, endorsed by or support
 ## What you need
 
 - A Stream Deck with 15 keys (5 x 3). It is tested with the MK.2. Others with 15 keys should work; other sizes do not.
-- 64-bit Windows (tested on Windows 11) and the [.NET 10 SDK](https://dotnet.microsoft.com/download) to build it.
+- 64-bit Windows. It is tested on Windows 11 only.
 
-## Build and start
+## Install
+
+Run `StreamyDeckyDuck-Setup-0.0.1.exe`. It installs for your user only, without administrator rights, and has everything it needs.
+
+**Windows will probably warn you** that it "protected your PC" from an unrecognized app. That is because the setup program is not signed with
+a paid certificate and few people have run it yet, so Windows cannot tell who made it, and neither can you from the file alone. Only go on
+(More info > Run anyway) if you got it from this project's own page and its SHA-256 matches the one given there:
+
+```powershell
+Get-FileHash .\StreamyDeckyDuck-Setup-0.0.1.exe
+```
+
+If you would rather not, build it yourself, as below. Leave Windows' protection on either way.
+
+- **Your things** (settings, app counts, logs and added plugins) are in `%LOCALAPPDATA%\StreamyDeckyDuck`. The program is in
+  `%LOCALAPPDATA%\Programs\StreamyDeckyDuck`.
+- **To update,** run the newer setup program. It keeps your things.
+- **To remove it,** use Windows Settings > Apps. It asks whether to delete your things too, and keeps them unless you say so. If the
+  sensor helper is installed, it offers to remove that as well.
+
+## Build it yourself
+
+This needs the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
 git clone https://github.com/CommonDocsOrg/StreamyDeckyDuck
@@ -22,7 +46,13 @@ powershell -ExecutionPolicy Bypass -File .\update-app.ps1
 ```
 
 This builds the app, puts it in the `app` folder and starts it. Run the last line again after changing the code. The first start
-copies `deck-settings.sample.json` to `deck-settings.json`, which is yours to change and is not part of the repository.
+copies `deck-settings.sample.json` to `deck-settings.json`, which is yours to change and is not part of the repository. This copy keeps
+everything in the project folder, apart from an installed one.
+
+`installer\make-installer.ps1` makes the setup program, in `dist`. It downloads [Inno Setup](https://jrsoftware.org/isinfo.php) as a package,
+checks its signature, and installs nothing.
+
+## Use
 
 The app appears as a duck near the clock. Click the duck for settings, where you can also set your weather location and have
 it start with Windows. Right-click it for the connection status, the log and Quit.
@@ -44,7 +74,7 @@ A folder key does the same for a File Explorer window whose visible tab shows th
 ![Settings window](docs/settings.png)
 
 The window covers the most used settings. Everything is in `deck-settings.json`, which you can also edit; the deck updates
-when it is saved, and problems are written to `logs\deck.log`. In JSON, each `\` in a path is written `\\`.
+when it is saved, and problems are written to the log. In JSON, each `\` in a path is written `\\`.
 Saving in the window keeps everything in the file except comments. A file in an older format is updated, and a copy of it is kept.
 
 | Setting | Meaning |
@@ -86,7 +116,7 @@ Delete removes, Ctrl+Z undoes. A plugin's page can be arranged if its `plugin.js
 the `folders` or `picks` setting that it shows, one tile for each item from the first spot.
 
 **Top apps** gives the four apps you use most a key each. While it is on, it counts how often you open or switch to an app,
-with recent use counting more. `data\top-apps\usage.json` holds only each app's name, ID and score, and never leaves this PC.
+with recent use counting more. `usage.json`, in its data folder, holds only each app's name, ID and score, and never leaves this PC.
 Its settings can keep an app on a key, leave apps out, and clear the history.
 
 **PC stats** shows live readings, every 2 seconds while they are on the deck. Choose and order them in its settings, or drag
@@ -117,23 +147,16 @@ Exactly what it does:
 
 **A plugin runs inside the app with your full user rights, and can do anything on this PC that you can.** There is no sandbox.
 Only add plugins you trust.
-The app loads them only from its own `plugins` folder and never downloads any.
+The app loads them only from its own `plugins` folder and that of an installed copy's user, and never downloads any.
 
 A plugin that throws, or does not respond for 5 seconds, is stopped. Its keys then say so, and pressing one starts it again.
 
-To add one that is already built, put its folder in `app\plugins` and start the app again. To write one:
+To add one that is already built, put its folder in the plugins folder (right-click the duck > Open plugins folder; for a copy built from
+source it is `app\plugins`) and start the app again.
 
-1. Copy `Plugins\FavoriteFolders` to `Plugins\MyPlugin` and rename the `.csproj` file.
-2. In `plugin.json`, change `id`, `name` and `entry` (the DLL), and list its keys, pages and settings.
-   Settings can be `text`, `number`, `choice`, `toggle`, `folders`, `pick` or `picks` (one or several items from a list the
-   plugin supplies), `action` (a button) or `note` (text that the plugin changes).
-3. Write one public class that derives from `DeckPlugin`. `Contracts\DeckPlugin.cs` describes everything it can use.
-4. Run `update-app.ps1`, then add its key under Settings > Keys.
-
-**License and your plugins:** plugins use this app's GPL-3.0 code and run inside it. The Free Software Foundation
-[regards such plugins as part of one combined program](https://www.gnu.org/licenses/gpl-faq.html#GPLPlugins), so if you share a plugin,
-plan to do so under GPL-3.0 or a license compatible with it, with its source. A plugin that you only use yourself needs no
-license, and you do not have to share it. This is a summary, not legal advice.
+**To write one, follow the [plugin guide](docs/plugin-guide.md).** It takes you, or an AI agent, from an empty folder to a plugin on the deck,
+and the app can check a plugin and save pictures of its keys without a Stream Deck. Plugins that you share should be under GPL-3.0 or a
+compatible license; the guide says why.
 
 ## What leaves your PC
 

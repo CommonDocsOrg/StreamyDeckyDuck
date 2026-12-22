@@ -11,6 +11,8 @@ internal sealed class TrayApp : ApplicationContext
     private readonly DeckController controller;
     private readonly DeckRunner runner;
     private readonly string settingsPath;
+    private readonly Installation copy;
+    private readonly Autostart autostart;
     private readonly FileLog log;
     private readonly Icon duck = CreateIcon();
     private readonly NotifyIcon tray;
@@ -20,11 +22,13 @@ internal sealed class TrayApp : ApplicationContext
     private readonly Thread deckThread;
     private SettingsWindow? window;
 
-    public TrayApp(DeckController controller, DeckRunner runner, string settingsPath, FileLog log)
+    public TrayApp(DeckController controller, DeckRunner runner, string settingsPath, Installation copy, Autostart autostart, FileLog log)
     {
         this.controller = controller;
         this.runner = runner;
         this.settingsPath = settingsPath;
+        this.copy = copy;
+        this.autostart = autostart;
         this.log = log;
 
         var menu = new ContextMenuStrip();
@@ -34,6 +38,7 @@ internal sealed class TrayApp : ApplicationContext
             new ToolStripSeparator(),
             new ToolStripMenuItem("Settings...", null, (_, _) => ShowSettings()),
             new ToolStripMenuItem("Reload settings and plugins", null, (_, _) => controller.Reload()),
+            .. copy.PluginFolder is null ? Array.Empty<ToolStripItem>() : [new ToolStripMenuItem("Open plugins folder", null, (_, _) => OpenPlugins())],
             new ToolStripMenuItem("Open log", null, (_, _) => OpenLog()),
             new ToolStripSeparator(),
             new ToolStripMenuItem("Quit", null, (_, _) => ExitThread()),
@@ -60,7 +65,7 @@ internal sealed class TrayApp : ApplicationContext
         {
             try
             {
-                window = new SettingsWindow(controller, new SettingsEditor(settingsPath), new Autostart(Registry.CurrentUser, Environment.ProcessPath!), duck);
+                window = new SettingsWindow(controller, new SettingsEditor(settingsPath), autostart, duck);
             }
             catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException)
             {
@@ -96,6 +101,12 @@ internal sealed class TrayApp : ApplicationContext
         const int longest = 127;
         var tip = $"StreamyDeckyDuck: {text}";
         tray.Text = tip.Length > longest ? tip[..longest] : tip;
+    }
+
+    private void OpenPlugins()
+    {
+        var folder = Directory.CreateDirectory(copy.PluginFolder!).FullName;
+        Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
     }
 
     private void OpenLog()

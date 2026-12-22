@@ -20,3 +20,7 @@ deck-settings*.json
 *.log
 *.binlog
 Thumbs.db
+
+# Setup programs, and the tool that makes them
+/dist/
+/installer/tools/
