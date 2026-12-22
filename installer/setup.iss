@@ -24,7 +24,8 @@ AppComments=Built from commit {#Commit}
 AppCopyright=Copyright (C) 2026 StreamyDeckyDuck contributors
 VersionInfoVersion={#Version}
 VersionInfoDescription={#Name} setup
-VersionInfoProductTextVersion={#ShownVersion}, commit {#Commit}
+; There is no room for all 40 characters here. AppComments has them.
+VersionInfoProductTextVersion={#ShownVersion}, commit {#Copy(Commit, 1, 12) + Copy(Commit, 41)}
 ; For this user only, so Windows does not ask for an administrator.
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\{#Name}
