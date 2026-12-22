@@ -9,16 +9,26 @@ public sealed record PluginSetup(bool Enabled, IReadOnlyDictionary<string, JsonE
 {
     public static readonly PluginSetup Default = new(true, new Dictionary<string, JsonElement>());
 
+    /// <summary>Open its tools when the user goes to its app. Null to do what the general setting says.</summary>
+    public bool? OpenWithApp { get; init; }
+
+    /// <summary>Its pages may replace the bottom row and Back, if its manifest says so.</summary>
+    public bool MayTakeOver { get; init; } = true;
+
+    /// <summary>Its pages may hide the Home key, if its manifest says so.</summary>
+    public bool MayHideHome { get; init; } = true;
+
     internal bool SameAs(PluginSetup other) =>
-        Enabled == other.Enabled && Values.Count == other.Values.Count
+        Enabled == other.Enabled && MayTakeOver == other.MayTakeOver && MayHideHome == other.MayHideHome && Values.Count == other.Values.Count
         && Values.All(pair => other.Values.TryGetValue(pair.Key, out var value) && JsonElement.DeepEquals(pair.Value, value));
 }
 
 /// <summary>An installed plugin, running or not.</summary>
 public sealed class InstalledPlugin(PluginManifest manifest, Func<DeckPlugin> create, PluginServices services)
 {
-    private PluginSetup setup = PluginSetup.Default;
     private Theme theme = new();
+
+    internal PluginSetup Setup { get; private set; } = PluginSetup.Default;
 
     public PluginManifest Manifest => Session?.CurrentManifest() ?? manifest;
 
@@ -41,19 +51,20 @@ public sealed class InstalledPlugin(PluginManifest manifest, Func<DeckPlugin> cr
 
     internal void Apply(PluginSetup newSetup, Theme newTheme)
     {
-        if (newSetup.Enabled == (Session is not null) && newSetup.SameAs(setup) && newTheme == theme)
+        if (newSetup.Enabled == (Session is not null) && newSetup.SameAs(Setup) && newTheme == theme)
         {
+            Setup = newSetup; // the rest needs no restart
             return;
         }
 
-        (setup, theme) = (newSetup, newTheme);
+        (Setup, theme) = (newSetup, newTheme);
         Restart();
     }
 
     internal void Restart()
     {
         Session?.End();
-        Session = setup.Enabled ? new PluginSession(manifest, create, setup.Values, theme, services) : null;
+        Session = Setup.Enabled ? new PluginSession(manifest, create, Setup, theme, services) : null;
     }
 
     internal void End() => Session?.End();

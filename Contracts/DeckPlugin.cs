@@ -115,6 +115,25 @@ public interface IPluginHost
     /// <summary>True while any key of the deck is held down.</summary>
     bool IsKeyDown { get; }
 
+    // ---- Tools for an app, for plugins with "apps" in plugin.json
+
+    /// <summary>True while one of the plugin's apps is in front.</summary>
+    bool IsLinkedAppInFront { get; }
+
+    /// <summary>
+    /// Presses a keyboard shortcut such as "Ctrl+Shift+X" in the plugin's app, only if that is in front. Use it for a press of a key.
+    /// </summary>
+    SendKeysResult SendKeys(string shortcut);
+
+    /// <summary>
+    /// Replaces the user's own keys at the left and the bottom while the page shows. plugin.json must declare it, and the user can
+    /// refuse, so the page must work without it. Discouraged, unless the page is an experience that needs the whole deck.
+    /// </summary>
+    void SetBars(string page, Bars bars);
+
+    /// <summary>False if the user does not allow the page to use the bottom row and Back. Put what matters on the page then.</summary>
+    bool CanTakeOver(string page);
+
     // ---- Apps. In the first seconds, while the app is still reading the Start menu, these are null or empty.
 
     /// <summary>The app whose window is in front. Null for the desktop, the Start menu and this app itself.</summary>

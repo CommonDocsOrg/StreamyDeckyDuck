@@ -10,7 +10,8 @@ namespace StreamyDeckyDuck;
 
 /// <summary>What keys need from the rest of the app.</summary>
 public sealed record KeyServices(
-    IWindowsActions Windows, Navigator Navigator, ClockWeather Weather, PluginManager Plugins, TimeProvider Time, Func<bool> IsMuted);
+    IWindowsActions Windows, Navigator Navigator, ClockWeather Weather, PluginManager Plugins, TimeProvider Time, Func<bool> IsMuted,
+    AppTools Tools, HomeFade Fade);
 
 /// <summary>The keys that could be set up, and a message for everything that was wrong. Empty keys are null.</summary>
 public sealed record Settings(
@@ -22,7 +23,12 @@ public sealed record Settings(
     IReadOnlyList<IKey?> LeftBar,
     IReadOnlyList<IKey?> BottomBar,
     IReadOnlyDictionary<string, IReadOnlyList<IKey?>> Pages,
-    IReadOnlyList<string> Problems);
+    AppToolsSetup AppTools,
+    IReadOnlyList<string> Problems)
+{
+    /// <summary>For pages of plugins that may replace the bars.</summary>
+    internal IReadOnlyDictionary<string, Takeover> Takeovers { get; init; } = new Dictionary<string, Takeover>();
+}
 
 /// <summary>Turns the JSON settings into keys. A bad entry is reported and left empty; the rest still work.</summary>
 public static partial class SettingsFile
@@ -160,10 +166,27 @@ public static partial class SettingsFile
                 ReportUnused(page, $"Page \"{name}\"");
             }
 
+            var tools = ReadAppTools(file.Section("appTools", problems));
+            if (!left.Concat(bottom).OfType<HomeKey>().Any())
+            {
+                // There must always be a way out of a page.
+                foreach (var plugin in services.Plugins.Plugins.Where(p => p.Manifest.Pages.Any(page => page.TakeOverReason is not null || page.HideHomeReason is not null)))
+                {
+                    problems.Add($"There is no Home key on the bars, so {plugin.Manifest.Name} may not replace any of their keys");
+                    plugins[plugin.Manifest.Id] = (plugins.GetValueOrDefault(plugin.Manifest.Id) ?? PluginSetup.Default) with { MayTakeOver = false, MayHideHome = false };
+                }
+            }
+
+            var takeovers = new Dictionary<string, Takeover>();
             foreach (var plugin in services.Plugins.Plugins)
             {
                 foreach (var page in plugin.Manifest.Pages)
                 {
+                    if (page.TakeOverReason is not null || page.HideHomeReason is not null)
+                    {
+                        takeovers[PluginManager.PageName(plugin.Manifest, page.Id)] = new Takeover(plugin, page, columns);
+                    }
+
                     var position = new PluginPageKey.Position();
                     var places = (columns - 1) * (rows - 1);
                     grids[PluginManager.PageName(plugin.Manifest, page.Id)] =
@@ -172,7 +195,7 @@ public static partial class SettingsFile
             }
 
             ReportUnused(file, "The file");
-            return new Settings(theme, location, unit, brightness, plugins, left, bottom, grids, problems);
+            return new Settings(theme, location, unit, brightness, plugins, left, bottom, grids, tools, problems) { Takeovers = takeovers };
         }
 
         private IReadOnlyList<IKey?> ReadKeys(Entry owner, string property, string where, int places)
@@ -275,7 +298,12 @@ public static partial class SettingsFile
                 try
                 {
                     var setup = entry.Section(plugin.Manifest.Id, problems);
-                    result[plugin.Manifest.Id] = new PluginSetup(setup.Flag("enabled", true), setup.Section("settings", problems).Values());
+                    result[plugin.Manifest.Id] = new PluginSetup(setup.Flag("enabled", true), setup.Section("settings", problems).Values())
+                    {
+                        OpenWithApp = setup.Element("openWithApp") is null ? null : setup.Flag("openWithApp"),
+                        MayTakeOver = setup.Flag("mayTakeOver", true),
+                        MayHideHome = setup.Flag("mayHideHome", true),
+                    };
                     ReportUnused(setup, where);
                 }
                 catch (FormatException ex)
@@ -289,6 +317,15 @@ public static partial class SettingsFile
                 problems.Add($"The plugin \"{id}\" has settings but is not installed");
             }
 
+            return result;
+        }
+
+        private AppToolsSetup ReadAppTools(Entry entry)
+        {
+            var result = AppToolsSetup.Default;
+            Try("appTools", () => result = result with { Open = entry.Flag("open") });
+            Try("appTools", () => result = result with { Prefer = entry.Texts("prefer") });
+            ReportUnused(entry, "appTools");
             return result;
         }
 
@@ -317,7 +354,7 @@ public static partial class SettingsFile
                     return new BackKey(services.Navigator, theme);
 
                 case "home":
-                    return new HomeKey(services.Navigator, theme);
+                    return new HomeKey(services.Tools, services.Fade, gestures, services.Windows, services.Time, theme);
 
                 case "clock":
                     var format = entry.Text("format") ?? ClockKey.DefaultFormat;
@@ -488,6 +525,14 @@ public static partial class SettingsFile
                 ? value.GetString()
                 : throw new FormatException($"\"{name}\" must be text in quotes");
         }
+
+        public IReadOnlyList<string> Texts(string name) => Element(name) switch
+        {
+            null => [],
+            { ValueKind: JsonValueKind.Array } list when list.EnumerateArray().All(item => item.ValueKind == JsonValueKind.String) =>
+                [.. list.EnumerateArray().Select(item => item.GetString()!)],
+            _ => throw new FormatException($"\"{name}\" must be a list of texts"),
+        };
 
         public IEnumerable<string> UnusedNames() => values.Keys.Where(name => !used.Contains(name));
     }

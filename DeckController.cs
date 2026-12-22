@@ -24,7 +24,9 @@ public sealed class DeckController
     private readonly TimeProvider time;
     private readonly Action<string> log;
     private readonly Navigator navigator = new();
-    private readonly ConcurrentQueue<Action<Navigator>> navigations = new(); // from plugins
+    private readonly ConcurrentQueue<(string Plugin, Action<Navigator> Change)> navigations = new(); // from plugins
+    private readonly AppTools tools;
+    private readonly HomeFade fade;
     private readonly KeyServices services;
 
     private readonly Lock gate = new(); // deck events arrive on other threads
@@ -48,9 +50,11 @@ public sealed class DeckController
         this.log = log;
         weather = new ClockWeather(weatherSource);
         plugins = new PluginManager();
-        PluginServices = new PluginServices(windows, weatherSource, time, navigations.Enqueue, log,
+        PluginServices = new PluginServices(windows, weatherSource, time, (plugin, change) => navigations.Enqueue((plugin, change)), log,
             () => keysDown > 0, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath))!, "data"));
-        services = new KeyServices(windows, navigator, weather, plugins, time, () => muted);
+        tools = new AppTools(plugins, navigator, windows, time);
+        fade = new HomeFade(time);
+        services = new KeyServices(windows, navigator, weather, plugins, time, () => muted, tools, fade);
     }
 
     private const int Columns = 5, Rows = 3, KeyCount = Columns * Rows;
@@ -138,9 +142,17 @@ public sealed class DeckController
                 TickPlugins();
             }
 
-            while (navigations.TryDequeue(out var navigate))
+            while (navigations.TryDequeue(out var navigation))
             {
-                navigate(navigator);
+                if (tools.MayNavigate(navigation.Plugin))
+                {
+                    navigation.Change(navigator);
+                }
+            }
+
+            if (settings is not null)
+            {
+                tools.Tick(busy: down.Count > 0);
             }
 
             DrawChangedKeys();
@@ -196,6 +208,7 @@ public sealed class DeckController
             settings = loaded;
             navigator.SetPages([.. loaded.Pages.Keys], SettingsFile.HomePage);
             weather.Configure(loaded.WeatherLocation, loaded.WeatherUnit);
+            tools.Setup = loaded.AppTools;
             plugins.Apply(loaded.Plugins, loaded.Theme);
             SetBrightness();
             shown.Clear();
@@ -223,7 +236,18 @@ public sealed class DeckController
 
     private bool IsOnBar(int number) => number % Columns == 0 || number / Columns == Rows - 1;
 
-    private IKey? KeyAt(int number) => settings is null ? null : KeyAt(number, settings, navigator.Current);
+    private IKey? KeyAt(int number)
+    {
+        if (settings is null)
+        {
+            return null;
+        }
+
+        var own = KeyAt(number, settings, navigator.Current);
+        return IsOnBar(number) && settings.Takeovers.GetValueOrDefault(navigator.Current) is { } takeover
+            ? takeover.Replace(own, number / Columns == Rows - 1, number % Columns) ?? own
+            : own;
+    }
 
     private static IKey? KeyAt(int number, Settings settings, string page)
     {
@@ -235,6 +259,7 @@ public sealed class DeckController
 
     private void DrawChangedKeys()
     {
+        fade.Tick(settings?.Takeovers.GetValueOrDefault(navigator.Current) is { HidesHome: true } takeover ? takeover : null);
         if (settings is null || deck is null)
         {
             return;
@@ -272,6 +297,11 @@ public sealed class DeckController
                 {
                     down[change.Key] = key;
                     keysDown = down.Count;
+                    if (key is IPluginKey plugin)
+                    {
+                        tools.PluginKeyPressed(plugin.View.Plugin);
+                    }
+
                     Run(change.Key, key, key.Press);
                 }
             }

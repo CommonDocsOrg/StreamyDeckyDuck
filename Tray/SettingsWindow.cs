@@ -117,13 +117,70 @@ internal sealed class SettingsWindow : Form
             Ui.Row(setBrightness, brightness),
             ui.Field("Hold a key for (ms)", ui.Number(editor.HoldMs, 100, 5000, value => editor.HoldMs = (int)value)),
             ui.Field("Double tap within (ms)", ui.Number(editor.DoubleTapMs, 100, 5000, value => editor.DoubleTapMs = (int)value)),
-            ui.Note("Used by play/pause and volume down. 1000 ms is one second."),
+            ui.Note("Used by play/pause, volume down and Home. 1000 ms is one second."),
+            ui.Heading("Tools for the app you use"),
+            ui.Check("Open an app's tools when I switch to it", editor.OpenAppTools, on => editor.OpenAppTools = on),
+            ui.Note("For plugins that go with an app. When this is off, the Home key shows the app instead: press it once for the tools. "
+                + "Double press or hold always goes Home. Each such plugin can also have its own choice, under Plugins."),
+            .. PreferredTools(),
             ui.Heading("Weather on the clock key"),
             ui.Field("ZIP code or city", ui.TextBox(editor.ClockLocation, value => editor.ClockLocation = value.Trim())),
             ui.Field("Unit", ui.Choice(["fahrenheit", "celsius"], editor.ClockUnit, value => editor.ClockUnit = value)),
             ui.Note("For example \"10001, US\" or \"Paris, France\". Leave it blank to turn it off. The Weather page has its own place, under Plugins."),
         ]);
         return page;
+    }
+
+    /// <summary>Only needed if there is more than one plugin with tools.</summary>
+    private Control[] PreferredTools()
+    {
+        var withTools = controller.Plugins.Plugins.Select(plugin => plugin.Manifest).Where(manifest => manifest.Apps.Count > 0).ToList();
+        if (withTools.Count < 2)
+        {
+            return [];
+        }
+
+        var list = ui.List<ListBox>(90);
+        list.Items.AddRange([.. withTools.OrderBy(manifest => editor.PreferredTools.IndexOf(manifest.Id) is >= 0 and var place ? place : int.MaxValue)
+            .Select(manifest => new Pick(manifest.Id, manifest.Name))]);
+        return
+        [
+            ListField("If several fit an app, use the first", list, () => editor.PreferredTools = [.. list.Items.Cast<Pick>().Select(pick => pick.Id)], []),
+        ];
+    }
+
+    /// <summary>What the user decides about a plugin that goes with an app or replaces the bars.</summary>
+    private IEnumerable<Control> Permissions(PluginManifest manifest)
+    {
+        if (manifest.Apps.Count > 0)
+        {
+            string[] options = ["as set under General", "always", "only when I press Home"];
+            yield return ui.Note($"Has tools for {string.Join(", ", manifest.Apps)}.");
+            yield return ui.Field("Open with the app", ui.Choice(
+                options, options[editor.PluginFlag(manifest.Id, "openWithApp") switch { null => 0, true => 1, false => 2 }],
+                picked => editor.SetPluginFlag(manifest.Id, "openWithApp", picked == options[0] ? null : picked == options[1])));
+        }
+
+        foreach (var page in manifest.Pages.Where(page => page.TakeOverReason is not null))
+        {
+            yield return ui.Note($"{page.Label} wants to replace {(page.TakesBottomRow, page.TakesBack) switch { (true, true) => "the bottom row and Back", (true, _) => "the bottom row", _ => "Back" }}: {page.TakeOverReason}");
+        }
+
+        if (manifest.Pages.Any(page => page.TakeOverReason is not null))
+        {
+            yield return ui.Check("Allow it to replace those keys", editor.PluginFlag(manifest.Id, "mayTakeOver") ?? true, on => editor.SetPluginFlag(manifest.Id, "mayTakeOver", on));
+        }
+
+        foreach (var page in manifest.Pages.Where(page => page.HideHomeReason is not null))
+        {
+            yield return ui.Note($"{page.Label} wants to hide the Home key: {page.HideHomeReason}");
+        }
+
+        if (manifest.Pages.Any(page => page.HideHomeReason is not null))
+        {
+            yield return ui.Check("Allow it to hide Home. It still fades in now and then, and always works",
+                editor.PluginFlag(manifest.Id, "mayHideHome") ?? true, on => editor.SetPluginFlag(manifest.Id, "mayHideHome", on));
+        }
     }
 
     // ---- Plugins
@@ -144,6 +201,7 @@ internal sealed class SettingsWindow : Form
             }
 
             page.Controls.Add(ui.Check("On", editor.IsPluginEnabled(manifest.Id), on => editor.SetPluginEnabled(manifest.Id, on)));
+            page.Controls.AddRange([.. Permissions(manifest)]);
             foreach (var setting in manifest.Settings)
             {
                 page.Controls.Add(PluginSettingControl(plugin, setting));

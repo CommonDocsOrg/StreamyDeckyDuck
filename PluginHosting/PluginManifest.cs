@@ -1,5 +1,6 @@
 using System.Text.Json;
 using StreamyDeckyDuck.Plugins;
+using StreamyDeckyDuck.Windows;
 
 namespace StreamyDeckyDuck.PluginHosting;
 
@@ -32,7 +33,13 @@ public sealed record PluginSetting(
 
 /// <summary>A key or page the plugin offers.</summary>
 /// <param name="List">For a page with one tile for each item of a "folders" or "picks" setting: that setting, so that the user can arrange the page.</param>
-public sealed record PluginView(string Id, string Label, string? List = null);
+/// <param name="TakesBottomRow">The page may replace the bottom row.</param>
+/// <param name="TakesBack">The page may replace the Back key.</param>
+/// <param name="TakeOverReason">Why, for the user. Null if it takes neither.</param>
+/// <param name="HideHomeReason">Why the page hides the Home key. Null if it does not.</param>
+public sealed record PluginView(
+    string Id, string Label, string? List = null, bool TakesBottomRow = false, bool TakesBack = false,
+    string? TakeOverReason = null, string? HideHomeReason = null);
 
 /// <summary>plugin.json: what a plugin is and offers. Reading it runs none of the plugin's code.</summary>
 public sealed record PluginManifest(
@@ -40,6 +47,12 @@ public sealed record PluginManifest(
     IReadOnlyList<PluginView> Keys, IReadOnlyList<PluginView> Pages, IReadOnlyList<PluginSetting> Settings)
 {
     public const string FileName = "plugin.json";
+
+    /// <summary>Program names, app IDs or package names of the apps that it has tools for.</summary>
+    public IReadOnlyList<string> Apps { get; init; } = [];
+
+    /// <summary>The id of the page with those tools. Null if there are no apps.</summary>
+    public string? AppPage { get; init; }
 
     private static readonly JsonDocumentOptions Options = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
 
@@ -75,9 +88,25 @@ public sealed record PluginManifest(
                 throw new FormatException($"the \"list\" of page \"{odd.Id}\" must be a folders or picks setting");
             }
 
+            var apps = List(root, "apps", app => app.GetString()!);
+            if (apps.FirstOrDefault(app => app.Length == 0 || app.Any(c => c is '\\' or '/' or ' ')
+                || (!FrontWindow.IsProgramName(app) && !app.Contains('_') && !app.Contains('!'))) is { } wrong)
+            {
+                throw new FormatException($"\"apps\" has \"{wrong}\". Use a program name such as \"notepad.exe\", without a path, or an app ID from Get-StartApps");
+            }
+
+            var appPage = Text(root, "appPage", pages.FirstOrDefault()?.Id ?? "");
+            if (apps.Count > 0 && pages.All(page => page.Id != appPage))
+            {
+                throw new FormatException("\"apps\" needs a page to open: declare one in \"pages\", and name it in \"appPage\" if it is not the first");
+            }
+
             return new PluginManifest(
                 id, Text(root, "name"), Text(root, "version"), Text(root, "description", ""), entry,
-                List(root, "keys", View), pages, settings);
+                List(root, "keys", View), pages, settings)
+            {
+                Apps = apps, AppPage = apps.Count > 0 ? appPage : null,
+            };
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
@@ -85,8 +114,29 @@ public sealed record PluginManifest(
         }
     }
 
-    private static PluginView View(JsonElement view) => new(
-        Text(view, "id"), Text(view, "label"), view.TryGetProperty("list", out var list) ? list.GetString() : null);
+    private static PluginView View(JsonElement view)
+    {
+        var result = new PluginView(Text(view, "id"), Text(view, "label"), view.TryGetProperty("list", out var list) ? list.GetString() : null);
+        if (view.TryGetProperty("takeOver", out var takeOver))
+        {
+            result = result with
+            {
+                TakesBottomRow = Flag(takeOver, "bottomRow"), TakesBack = Flag(takeOver, "back"), TakeOverReason = Reason(takeOver, "takeOver", result.Id),
+            };
+            if (!result.TakesBottomRow && !result.TakesBack)
+            {
+                throw new FormatException($"\"takeOver\" of page \"{result.Id}\" needs \"bottomRow\": true or \"back\": true");
+            }
+        }
+
+        return view.TryGetProperty("hideHome", out var hideHome) ? result with { HideHomeReason = Reason(hideHome, "hideHome", result.Id) } : result;
+    }
+
+    private static bool Flag(JsonElement owner, string name) => owner.TryGetProperty(name, out var value) && value.GetBoolean();
+
+    private static string Reason(JsonElement owner, string what, string page) =>
+        Text(owner, "reason", "").Trim() is { Length: > 0 } reason ? reason
+        : throw new FormatException($"\"{what}\" of page \"{page}\" needs a \"reason\", which the user sees");
 
     private static PluginSetting Setting(JsonElement setting)
     {

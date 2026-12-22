@@ -74,6 +74,27 @@ internal sealed class FakeWindows : IWindowsActions
     public AppInfo? Front;
     public IReadOnlyList<AppInfo> Running = [], Pinned = [], Installed = [];
     public AppInfo? ForegroundApp() => Front;
+
+    /// <summary>The program in front, such as "notepad.exe". "desktop" is the shell, and null is nothing at all.</summary>
+    public volatile string? FrontProgram;
+    public volatile bool AppIsOpen = true;
+    public SendKeysResult Accepts = SendKeysResult.Sent;
+    public FrontWindow? ReadFront() => FrontProgram is { } name ? new FrontWindow(name.GetHashCode(), $@"C:\{name}", [], name == "desktop") : null;
+    public bool IsOnScreen(nint window) => AppIsOpen;
+
+    public SendKeysResult SendShortcut(KeyShortcut shortcut, nint window)
+    {
+        if (Accepts == SendKeysResult.Sent)
+        {
+            lock (Did)
+            {
+                Did.Add($"keys {shortcut.Text}");
+            }
+        }
+
+        return Accepts;
+    }
+
     public IReadOnlyList<AppInfo> RunningApps() => Running;
     public IReadOnlyList<AppInfo> PinnedApps() => Pinned;
     public IReadOnlyList<AppInfo> InstalledApps() => [.. Running.Union(Pinned).Union(Installed)];

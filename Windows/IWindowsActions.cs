@@ -34,6 +34,15 @@ public interface IWindowsActions
     /// <summary>The icon Windows shows for the target, or null if it cannot be read.</summary>
     Bitmap? ReadIcon(string target, int size);
 
+    /// <summary>The window in front, or null if there is none or it cannot be told. Can be called many times a second.</summary>
+    FrontWindow? ReadFront();
+
+    /// <summary>False once the window is closed or minimised.</summary>
+    bool IsOnScreen(nint window);
+
+    /// <summary>Presses the shortcut, but only if that window is still in front.</summary>
+    SendKeysResult SendShortcut(KeyShortcut shortcut, nint window);
+
     /// <inheritdoc cref="IPluginHost.GetForegroundApp"/>
     AppInfo? ForegroundApp();
 

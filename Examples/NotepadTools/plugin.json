@@ -1,0 +1,21 @@
+{
+  "contract": 1,
+  "id": "notepad-tools",
+  "name": "Notepad tools",
+  "version": "1.0",
+  "description": "Formatting, save, undo, copy and paste for Windows Notepad. It presses Notepad's own shortcuts, and never reads your text.",
+  "entry": "NotepadTools.dll",
+  "apps": [ "notepad.exe" ],
+  "pages": [ { "id": "tools", "label": "Notepad tools" } ],
+  "settings": [
+    {
+      "name": "third", "label": "Third key", "type": "choice", "default": "Link",
+      "options": [ "Link", "Strikethrough", "Clear formatting", "Find", "Redo", "Cut", "Select all" ]
+    },
+    {
+      "name": "fourth", "label": "Fourth key", "type": "choice", "default": "Clear formatting",
+      "options": [ "Clear formatting", "Link", "Strikethrough", "Find", "Redo", "Cut", "Select all" ]
+    },
+    { "name": "help", "label": "Good to know", "type": "note" }
+  ]
+}

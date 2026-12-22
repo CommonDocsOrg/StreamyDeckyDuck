@@ -24,7 +24,9 @@ public sealed class TrayTests : IDisposable
 
     private const string FakeManifest = """
         { "contract": 1, "id": "fake", "name": "Fake", "version": "1", "description": "For tests.", "entry": "Fake.dll",
-          "keys": [ { "id": "key", "label": "Fake key" } ],
+          "keys": [ { "id": "key", "label": "Fake key" } ], "apps": [ "editor.exe" ],
+          "pages": [ { "id": "art", "label": "Art", "takeOver": { "bottomRow": true, "back": true, "reason": "One picture on all keys." },
+            "hideHome": { "reason": "It covers this key too." } } ],
           "settings": [
             { "name": "text", "label": "Text", "type": "text", "default": "abc" },
             { "name": "number", "label": "Number", "type": "number", "min": 1, "max": 10, "default": 5 },
@@ -239,6 +241,28 @@ public sealed class TrayTests : IDisposable
     }
 
     [Fact]
+    public void AppToolChoicesAreSavedAndTakenBack()
+    {
+        var editor = new SettingsEditor(path);
+        Assert.False(editor.OpenAppTools);
+        Assert.Empty(editor.PreferredTools);
+        Assert.Null(editor.PluginFlag("fake", "openWithApp"));
+        editor.OpenAppTools = true;
+        editor.PreferredTools = ["b", "a"];
+        editor.SetPluginFlag("fake", "openWithApp", false);
+        editor.SetPluginFlag("fake", "mayHideHome", false);
+        editor.Save();
+        editor = new SettingsEditor(path);
+        Assert.True(editor.OpenAppTools);
+        Assert.Equal(["b", "a"], editor.PreferredTools);
+        Assert.Equal((false, false), (editor.PluginFlag("fake", "openWithApp"), editor.PluginFlag("fake", "mayHideHome")));
+        editor.SetPluginFlag("fake", "openWithApp", null);
+        editor.Save();
+        Assert.Null(new SettingsEditor(path).PluginFlag("fake", "openWithApp"));
+        Assert.Equal(1, (int)SettingsJson.Read(path)!["plugins"]!["gone"]!["settings"]!["x"]!);
+    }
+
+    [Fact]
     public void HomeKeysKeepGapsAndUnknownSettings()
     {
         var editor = new SettingsEditor(path);
@@ -271,6 +295,8 @@ public sealed class TrayTests : IDisposable
     public void WindowShowsAndChangesSettings()
     {
         controller.Plugins.Add(new InstalledPlugin(PluginManifest.Parse(FakeManifest), () => new ChoicePlugin(), controller.PluginServices));
+        controller.Plugins.Add(new InstalledPlugin(
+            PluginManifest.Parse(FakeManifest.Replace("\"fake\"", "\"other\"").Replace("\"Fake\"", "\"Other\"")), () => new ChoicePlugin(), controller.PluginServices));
         controller.Plugins.Discover(Path.Combine(AppContext.BaseDirectory, "plugins"), controller.PluginServices);
         controller.Tick();
         Assert.True(SpinWait.SpinUntil(() => controller.Plugins.Find("fake")!.Choices("picks").Count == 3, 5000));

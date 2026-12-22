@@ -133,6 +133,65 @@ public sealed class Desktop : IDesktop
         return new WindowOwner((int)processId, ShellItem.AppIdOfWindow(window), processAppId, program, isShell);
     }
 
+    private static volatile Tuple<FrontWindow, long>? lastFront;
+
+    /// <summary>The window in front. Who it belongs to is looked up when it changes, and once a second, as new windows get their app ID late.</summary>
+    internal static FrontWindow? ReadFront()
+    {
+        var window = Front;
+        if (window == 0)
+        {
+            return null;
+        }
+
+        if (lastFront is { } last && last.Item1.Window == window && Environment.TickCount64 - last.Item2 < 1000)
+        {
+            return last.Item1;
+        }
+
+        var owner = Identify(window);
+        var passing = owner.IsShell || owner.ProcessId == Environment.ProcessId
+            || owner.Program?.Contains(@"\Windows\SystemApps\", StringComparison.OrdinalIgnoreCase) == true;
+        var front = new FrontWindow(window, owner.Program, [.. new[] { owner.WindowAppId, owner.ProcessAppId }.OfType<string>().Distinct()], passing);
+        lastFront = Tuple.Create(front, Environment.TickCount64);
+        return front;
+    }
+
+    internal static bool IsOnScreen(nint window) => IsWindowVisible(window) && !IsIconic(window);
+
+    /// <summary>True if Windows would silently drop keys sent to the window, because its program has more rights than this one.</summary>
+    internal static bool HasMoreRights(nint window)
+    {
+        if (Environment.IsPrivilegedProcess)
+        {
+            return false;
+        }
+
+        GetWindowThreadProcessId(window, out var processId);
+        const int limitedInformation = 0x1000, query = 8, elevation = 20, accessDenied = 5;
+        var process = OpenProcess(limitedInformation, false, processId);
+        if (process == 0)
+        {
+            return Marshal.GetLastPInvokeError() == accessDenied;
+        }
+
+        try
+        {
+            if (!OpenProcessToken(process, query, out var token))
+            {
+                return Marshal.GetLastPInvokeError() == accessDenied;
+            }
+
+            var known = GetTokenInformation(token, elevation, out var elevated, sizeof(int), out _);
+            CloseHandle(token);
+            return known && elevated != 0;
+        }
+        finally
+        {
+            CloseHandle(process);
+        }
+    }
+
     /// <summary>Also accepts updater layouts, where App\App.exe starts App\app-1.2.3\Something.exe.</summary>
     internal static bool IsProgram(string running, string expected)
     {
@@ -215,7 +274,9 @@ public sealed class Desktop : IDesktop
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint window, StringBuilder text, int length);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint window, StringBuilder text, int length);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint window, int attribute, out int value, int size);
-    [DllImport("kernel32.dll")] private static extern nint OpenProcess(int access, bool inherit, uint processId);
+    [DllImport("advapi32.dll", SetLastError = true)] private static extern bool OpenProcessToken(nint process, uint access, out nint token);
+    [DllImport("advapi32.dll", SetLastError = true)] private static extern bool GetTokenInformation(nint token, int kind, out int value, int size, out int needed);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern nint OpenProcess(int access, bool inherit, uint processId);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(nint handle);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern int GetApplicationUserModelId(nint process, ref int length, StringBuilder id);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "QueryFullProcessImageNameW")] private static extern bool QueryFullProcessImageName(nint process, int flags, StringBuilder path, ref int length);

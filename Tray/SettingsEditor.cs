@@ -102,6 +102,28 @@ public sealed class SettingsEditor
     public void SetPluginEnabled(string id, bool enabled) =>
         Change($"plugin {id}", f => Section(Section(f, "plugins"), id)["enabled"] = enabled);
 
+    /// <summary>Open the tools of the app in front without a press.</summary>
+    public bool OpenAppTools
+    {
+        get => Flag(file["appTools"]?["open"]) ?? false;
+        set => Change("open app tools", f => Section(f, "appTools")["open"] = value);
+    }
+
+    /// <summary>Plugin ids: which is used first if several have tools for an app.</summary>
+    public IReadOnlyList<string> PreferredTools
+    {
+        get => [.. (file["appTools"]?["prefer"] as JsonArray ?? []).Select(Text).OfType<string>()];
+        set => Change("preferred app tools", f => Section(f, "appTools")["prefer"] = new JsonArray([.. value.Select(id => JsonValue.Create(id))]));
+    }
+
+    /// <summary>"openWithApp", "mayTakeOver" or "mayHideHome" of a plugin. Null if it is not set.</summary>
+    public bool? PluginFlag(string id, string name) => Flag(file["plugins"]?[id]?[name]);
+
+    public void SetPluginFlag(string id, string name, bool? value) =>
+        Change($"plugin {id} {name}", f => Section(Section(f, "plugins"), id)[name] = value, f => (f["plugins"]?[id] as JsonObject)?.Remove(name), value is null);
+
+    private static bool? Flag(JsonNode? node) => node is JsonValue value && value.TryGetValue<bool>(out var on) ? on : null;
+
     /// <summary>What the user set, or null.</summary>
     public JsonNode? PluginValue(string id, string setting) => file["plugins"]?[id]?["settings"]?[setting];
 

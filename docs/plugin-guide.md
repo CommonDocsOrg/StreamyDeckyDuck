@@ -178,9 +178,11 @@ Comments and trailing commas are allowed. Names in the file are case-sensitive.
 | `version` | yes | Any text, such as `"1.0"` |
 | `entry` | yes | The file name of your DLL, without a path |
 | `description` | no | One or two sentences, shown in the settings. Say here if the plugin sends anything to the internet |
-| `keys` | no, but without one there is nothing to put on the deck | A list of `{ "id", "label" }`: keys that the user can place on any page |
+| `keys` | no, but a plugin needs one, or `apps`, for the user to get to it | A list of `{ "id", "label" }`: keys that the user can place on any page |
 | `pages` | no | A list of `{ "id", "label" }`, and optionally `"list"`: whole pages of up to 8 keys at a time |
 | `settings` | no | A list, see below |
+| `apps` | no | Windows apps that the plugin has tools for, see [Tools for an app](#tools-for-an-app) |
+| `appPage` | no | The id of the page with those tools, if it is not the first |
 
 `"list"` on a page names a `folders` or `picks` setting. Use it if the page has one tile for each item of that setting, in the same order,
 from the first place. The user can then arrange that page by dragging.
@@ -212,6 +214,58 @@ Without a `default`, texts are `""`, lists are empty, toggles are off and number
 
 The user's choices are in `deck-settings.json`, under `"plugins": { "<id>": { "enabled": true, "settings": { "<name>": <value> } } }`.
 A value of the wrong kind is ignored, with a line in the log, and the default is used.
+
+### Tools for an app
+
+A plugin can have a page that goes with an app, such as formatting keys for an editor:
+
+```json
+"apps": [ "notepad.exe" ],
+"pages": [ { "id": "tools", "label": "Notepad tools" } ]
+```
+
+`apps` has program names, without a path, or app IDs or package names from `Get-StartApps`. While one of them is in front, the user gets to the
+page in one of two ways. They choose which, for all plugins under Settings > General, or for yours alone:
+
+- **By itself.** The page opens 0.3 seconds after the app comes to the front, and the deck goes back to where it was afterwards. If the user leaves
+  the page meanwhile, it stays away until they come back to the app. Nothing moves while a key is held.
+- **With the Home key,** which is the default. It shows the app's icon with a small house: one press opens your page.
+
+Your code does nothing for this. In a tile's `Press`, use `SendKeys("Ctrl+B")` to press a shortcut in the app. It is sent only if the app is in
+front at that moment. Look at the result, and say on the key what is wrong: `AppNotInFront`, `AppIsAdministrator` (Windows does not let normal
+programs type into it), `KeysHeld` (the user holds Ctrl, for example), `Taken` (another program on this PC has the shortcut for itself) or `Refused`.
+A shortcut is any of Ctrl, Shift and Alt, and then one of: a letter, a digit, F1 to F24, Enter, Esc, Tab, Space, Backspace, Insert, Delete, Home,
+End, PageUp, PageDown, Left, Right, Up, Down, Plus, Minus, Comma, Period. The Windows key cannot be sent.
+
+You are never told a window's title or what is in it. See `NotepadTools` in the examples folder.
+
+### Using the whole deck: please don't, unless you must
+
+**Replacing the bottom row, Back or Home is discouraged.** People know those keys without looking, and a deck where they move is hard to use. Do it only
+if the page is an immersive experience that would not work otherwise, such as one picture over all keys or a game. A lack of space is no reason:
+a page with more than 8 tiles gets a "More" key.
+
+If you must, declare it for the page, each with a reason that the user reads:
+
+```json
+{
+  "id": "sky", "label": "Aurora",
+  "takeOver": { "bottomRow": true, "back": true, "reason": "One moving picture covers all the keys." },
+  "hideHome": { "reason": "The picture also covers this key." }
+}
+```
+
+Then give the tiles with `SetBars(page, new Bars(BottomRow, Back, Home))`. All three are optional.
+
+- `BottomRow` has up to 5 tiles. The first is where the clock normally is. The user's keys stay in places without one.
+- `Home` is only a picture. **The Home key always works,** and your plugin is never told of it: a press, a double press or a hold goes Home, even if
+  your plugin hangs. After that, your `ShowPage` does nothing until the user presses one of your keys or opens your tools.
+- While Home is hidden, the app fades its picture in and out for a second, when the page opens and every 20 seconds, so that people know where it is.
+- **The user can refuse** both, under Settings > Plugins. `CanTakeOver(page)` is false then. The page must still be usable, so put anything that is
+  needed on its own 8 places.
+- The user's keys come back when the page is left and when the plugin stops. None are replaced if the user has no Home key.
+
+See `Aurora` in the examples folder. It moves only once a second: every key that changes is sent to the deck over USB.
 
 ## 5. Life of a plugin
 
@@ -260,7 +314,7 @@ new Tile(string Name, Action<Graphics> Draw, Action? Press = null, Color? Backgr
 Holding and double-tapping are not reported to plugins.
 
 **Pages.** The deck's left and bottom bars stay in place, so all 8 places are yours: the user goes back with the bar's Back and Home keys. The
-settings window offers only your `keys` for the deck, so a page needs a key of yours that calls `ShowPage`.
+settings window offers only your `keys` for the deck, so a page needs a key of yours that calls `ShowPage`, or an app that it goes with.
 
 ### `IPluginHost`
 
@@ -294,6 +348,12 @@ void SetDefault(string setting, IReadOnlyList<string> items);
 void SetAction(string setting, Action action);
 void SetNote(string setting, string text);
 
+// Tools for an app
+bool IsLinkedAppInFront { get; }
+SendKeysResult SendKeys(string shortcut);
+void SetBars(string page, Bars bars);
+bool CanTakeOver(string page);
+
 // Apps on this PC
 AppInfo? GetForegroundApp();
 IReadOnlyList<AppInfo> GetRunningApps();
@@ -321,6 +381,9 @@ Bitmap? ReadIcon(string target, int size);
 | `Stopping` | A `CancellationToken`, cancelled when the plugin stops. Pass it to every request and delay |
 | `Log(message)` | Writes a line to the log, with your plugin's name |
 | `DataFolder` | A folder for your own files, made when first used. Kept when the plugin or the app is updated |
+| `IsLinkedAppInFront` | True while one of your `apps` is in front |
+| `SendKeys(shortcut)` | Presses a shortcut in your app, if that is in front. See [Tools for an app](#tools-for-an-app) |
+| `SetBars(page, bars)`, `CanTakeOver(page)` | Replaces the user's bars, if it must be. See [above](#using-the-whole-deck-please-dont-unless-you-must) |
 | `GetForegroundApp()` | The app in front, as `AppInfo(Id, Name)`, or null. `Open(app.Id)` activates it |
 | `GetRunningApps()` | Apps with a taskbar window, last used first |
 | `GetPinnedApps()`, `GetInstalledApps()` | Apps on the taskbar and in the Start menu. All four are empty in the first seconds |
@@ -470,7 +533,7 @@ host.Every(TimeSpan.FromMinutes(5), async () =>
 ## 8. Checking without a deck
 
 ```powershell
-& "$deck\StreamyDeckyDuck.exe" --check-plugin <folder> [--pictures <folder>] [--press <key>] [--press <page>/<number>] [--action <setting>] [--set <name>=<value>] [--data <folder>] [--seconds <1 to 600>] | Out-Host
+& "$deck\StreamyDeckyDuck.exe" --check-plugin <folder> [--pictures <folder>] [--press <key>] [--press <page>/<number>] [--action <setting>] [--set <name>=<value>] [--data <folder>] [--seconds <1 to 600>] [--refuse] | Out-Host
 $LASTEXITCODE
 ```
 
@@ -483,6 +546,9 @@ $LASTEXITCODE
   Numbers outside `min` and `max` are limited, as in the app.
 - `--data` keeps the plugin's files in a folder of your choice. Run it twice with the same one to see that your plugin remembers things.
 - `--seconds` watches longer than the usual 3 seconds, for something that takes time.
+- `--refuse` runs it as if the user refused the bars and hiding Home. Try this too if your page uses them.
+- A page that uses the bars also gets a picture of the whole deck, `deck-<id>.png`. Press its keys with `<page>/bottom1` to `bottom5` and `<page>/back`.
+- If the plugin has `apps`, the first of them counts as being in front. `SendKeys` is only reported.
 - `| Out-Host` makes PowerShell wait for the result. Without it you see nothing.
 
 It runs your plugin for real for about 3 seconds, with everything counting as visible. It then lists the names of all tiles and the text of each note, and ends with
@@ -519,6 +585,10 @@ up. Anything else your plugin does by itself, such as a web request or writing a
 | `"colour" is not a type of setting. Use text, number, choice, toggle, folders, pick, picks, action or note` | Use one of those |
 | `the "default" of the setting "a" must be a number` | Match the type: `5`, not `"5"` |
 | `the "list" of page "p" must be a folders or picks setting` | Name a setting of that type, or remove `"list"` |
+| `"apps" has "editor". Use a program name such as "notepad.exe", without a path, or an app ID from Get-StartApps` | Task Manager > Details has program names |
+| `"apps" needs a page to open` | Add one to `"pages"`, and check `"appPage"` |
+| `"takeOver" of page "p" needs a "reason", which the user sees` | Say why the page cannot do without. The same for `"hideHome"` |
+| `the page "p" declares "takeOver" but never calls SetBars("p", ...)` | Remove `"takeOver"`, or call it in `Start` |
 | `it did not respond for 5 seconds` | Something blocks. Use `await`, or `Task.Run` |
 
 Other things that go wrong:
@@ -545,4 +615,5 @@ Other things that go wrong:
 - [ ] You looked at the pictures, and every text can be read.
 - [ ] What it must remember is still there in a second run with the same `--data`.
 - [ ] It shows something useful when offline, when a setting is empty and when nothing was found.
+- [ ] It leaves the bottom row, Back and Home alone, or cannot do without them and also works with `--refuse`.
 - [ ] No blocking calls, no administrator rights, no personal data in the files.

@@ -65,6 +65,8 @@ Only one program can use the deck. While Elgato's Stream Deck app runs, this one
 - **Bottom row:** play/pause (hold: previous track), next track, volume down (double tap: mute on/off, hold: mute), volume up.
   The volume down key turns pink while the sound is muted.
 - **The other 8 keys:** the current page.
+- **Home** also offers the tools of the app you are using, if a plugin has any: it then shows the app's icon with a small house. Press once for the
+  tools. Double press or hold always goes Home.
 
 An app key brings up the app's most recent window if it is open. Press again for its next window, and so on.
 A folder key does the same for a File Explorer window whose visible tab shows that folder.
@@ -84,7 +86,8 @@ Saving in the window keeps everything in the file except comments. A file in an 
 | `gestures` | `holdMs` and `doubleTapMs`, in milliseconds |
 | `colors` | `"#RRGGBB"` for each part |
 | `leftBar`, `bottomBar` | 3 and 4 keys |
-| `plugins` | For each plugin id: `enabled`, and `settings` with what its `plugin.json` declares |
+| `plugins` | For each plugin id: `enabled`, and `settings` with what its `plugin.json` declares. Optional: `openWithApp`, its own choice instead of `appTools`' `open`; and `mayTakeOver` and `mayHideHome`, which can be `false` |
+| `appTools` | `"open": true` opens an app's tools when you switch to the app, instead of offering them on the Home key. `prefer`: a list of plugin ids, for when several have tools for one app |
 | `pages` | Each has a `name` and up to 8 `keys`, left to right, then the second row. One must be named `home` |
 
 Kinds of key:
@@ -122,6 +125,12 @@ Its settings can keep an app on a key, leave apps out, and clear the history.
 **PC stats** shows live readings, every 2 seconds while they are on the deck. Choose and order them in its settings, or drag
 them in Settings > Keys. It uses [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) 0.9.6
 (MPL-2.0).
+
+**Tools for an app** are plugins whose keys go with a Windows app. The deck can open them when you switch to the app: turn that on under Settings >
+General, or for one plugin under Settings > Plugins. The app looks only at which program is in front, never at window titles or contents.
+`Examples/NotepadTools` is one, for Windows Notepad: bold, italic, link, clear formatting, save, undo, copy and paste. (Notepad has no underline.)
+`Examples/Aurora` shows a page that uses the whole deck. Neither is on by default; the [plugin guide](docs/plugin-guide.md) says how to build and
+install a plugin. You can refuse a plugin the bottom row, Back or hiding Home in its settings, and Home always works.
 
 ## The sensor helper (optional)
 

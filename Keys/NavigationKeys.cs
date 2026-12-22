@@ -22,22 +22,6 @@ public sealed class BackKey(Navigator navigator, Theme theme) : IKey
     });
 }
 
-public sealed class HomeKey(Navigator navigator, Theme theme) : IKey
-{
-    public string Name => "Home";
-    public string Content => Name;
-    public void Press() => navigator.Home();
-
-    public KeyImage Draw(int size) => KeyPainter.Paint(size, theme.BarBackground, g =>
-    {
-        using var icon = new SolidBrush(theme.BarIcon);
-        using var door = new SolidBrush(theme.BarBackground);
-        g.FillPolygon(icon, [new Point(36, 13), new Point(63, 38), new Point(9, 38)]);
-        g.FillRectangle(icon, 18, 36, 36, 23);
-        g.FillRectangle(door, 31, 43, 10, 16);
-    });
-}
-
 /// <summary>Opens another page of the grid.</summary>
 /// <param name="icon">"sparkle", a file to take the icon from, or null for four squares.</param>
 public sealed class PageKey(string page, string label, string? icon, Navigator navigator, IWindowsActions windows, Theme theme) : IKey

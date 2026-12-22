@@ -35,6 +35,8 @@ app\StreamyDeckyDuck.exe --check-plugin <folder> --pictures <folder> --press <ke
 2. `--check-plugin` ends with `OK: no problems found` and exit code 0, with its keys and tiles pressed and its actions run.
 3. You looked at the pictures and every text can be read on a 72 x 72 key.
 4. It copes with being offline, with empty settings and with finding nothing.
+5. It leaves the bottom row, Back and Home to the user. Taking them over is discouraged unless the page is an immersive experience that needs
+   the whole deck. Then it also works with `--check-plugin ... --refuse`.
 
 ## Do not
 
@@ -43,5 +45,6 @@ app\StreamyDeckyDuck.exe --check-plugin <folder> --pictures <folder> --press <ke
 - Ask for administrator rights, or give the sensor helper commands to follow.
 - Block: no `Thread.Sleep`, `.Result` or `.Wait()` in a plugin or on the deck's thread.
 - Change the app to make a single plugin work.
+- Let a plugin receive, delay or block the Home key, or tell plugins the titles of windows.
 - Run `update-app.ps1`, `--quit` or the setup program without asking: they close the copy that the user is using.
 - Put real app logos in pictures or code.

@@ -1,0 +1,16 @@
+{
+  "contract": 1,
+  "id": "aurora",
+  "name": "Aurora",
+  "version": "1.0",
+  "description": "Northern lights across the whole deck. Shows how a page can use all the keys, which most plugins should not do.",
+  "entry": "Aurora.dll",
+  "keys": [ { "id": "open", "label": "Aurora" } ],
+  "pages": [
+    {
+      "id": "sky", "label": "Aurora",
+      "takeOver": { "bottomRow": true, "back": true, "reason": "One moving picture covers all the keys." },
+      "hideHome": { "reason": "The picture also covers this key." }
+    }
+  ]
+}

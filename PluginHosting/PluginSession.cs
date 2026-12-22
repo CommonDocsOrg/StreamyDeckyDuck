@@ -10,13 +10,16 @@ namespace StreamyDeckyDuck.PluginHosting;
 
 /// <summary>What plugins need from the rest of the app.</summary>
 /// <param name="DataFolder">Has a folder for each plugin.</param>
-/// <param name="Navigate">Queues a page change, because plugins are on other threads.</param>
+/// <param name="Navigate">Queues a page change by the plugin with that id, because plugins are on other threads.</param>
 public sealed record PluginServices(
-    IWindowsActions Windows, WeatherSource Weather, TimeProvider Time, Action<Action<Navigator>> Navigate, Action<string> Log,
+    IWindowsActions Windows, WeatherSource Weather, TimeProvider Time, Action<string, Action<Navigator>> Navigate, Action<string> Log,
     Func<bool> IsKeyDown, string DataFolder);
 
 /// <summary>A tile after drawing. Two with equal pictures have the same Version, so they are not redrawn.</summary>
 internal sealed record DrawnTile(string Name, KeyImage Image, Action? Press, int Version);
+
+/// <summary>A page's bars after drawing.</summary>
+internal sealed record DrawnBars(IReadOnlyList<DrawnTile> BottomRow, DrawnTile? Back, DrawnTile? Home);
 
 /// <summary>
 /// One run of a plugin, from start to stop. All plugin code runs on this session's thread and the app never waits
@@ -29,7 +32,8 @@ internal sealed class PluginSession : IPluginHost
 
     private readonly PluginManifest manifest;
     private readonly PluginServices services;
-    private readonly IReadOnlyDictionary<string, JsonElement> values;
+    private readonly PluginSetup setup;
+    private readonly Dictionary<string, DrawnBars> bars = [];
     private readonly BlockingCollection<Action> calls = [];
     private readonly CancellationTokenSource stopping = new();
     private readonly Lock gate = new();
@@ -45,10 +49,10 @@ internal sealed class PluginSession : IPluginHost
     private int versions;
 
     public PluginSession(
-        PluginManifest manifest, Func<DeckPlugin> create, IReadOnlyDictionary<string, JsonElement> values, Theme theme, PluginServices services)
+        PluginManifest manifest, Func<DeckPlugin> create, PluginSetup setup, Theme theme, PluginServices services)
     {
         this.manifest = manifest;
-        this.values = values;
+        this.setup = setup;
         this.services = services;
         Theme = theme;
         Stopping = stopping.Token;
@@ -80,6 +84,14 @@ internal sealed class PluginSession : IPluginHost
         lock (gate)
         {
             return pages.GetValueOrDefault(id);
+        }
+    }
+
+    public DrawnBars? Bars(string page)
+    {
+        lock (gate)
+        {
+            return bars.GetValueOrDefault(page);
         }
     }
 
@@ -295,6 +307,71 @@ internal sealed class PluginSession : IPluginHost
         }
     }
 
+    public bool CanTakeOver(string page)
+    {
+        CheckDeclared(manifest.Pages, page, "page");
+        return setup.MayTakeOver && manifest.Pages.First(view => view.Id == page).TakeOverReason is not null;
+    }
+
+    public void SetBars(string page, Bars newBars)
+    {
+        CheckDeclared(manifest.Pages, page, "page");
+        var view = manifest.Pages.First(v => v.Id == page);
+        if ((newBars.BottomRow is not null && !view.TakesBottomRow) || (newBars.Back is not null && !view.TakesBack))
+        {
+            throw new ArgumentException($"{PluginManifest.FileName} does not declare in \"takeOver\" that the page \"{page}\" takes over these keys");
+        }
+
+        if (newBars.Home is not null && view.HideHomeReason is null)
+        {
+            throw new ArgumentException($"{PluginManifest.FileName} does not declare \"hideHome\" for the page \"{page}\"");
+        }
+
+        const int places = 5;
+        if (newBars.BottomRow?.Count > places)
+        {
+            throw new ArgumentException($"The bottom row has {places} places");
+        }
+
+        var before = Bars(page);
+        var drawn = new DrawnBars(
+            [.. (newBars.BottomRow ?? []).Select((tile, i) => Paint(tile, before?.BottomRow.ElementAtOrDefault(i)))],
+            newBars.Back is { } back ? Paint(back, before?.Back) : null,
+            newBars.Home is { } home ? Paint(home, before?.Home) : null);
+        lock (gate)
+        {
+            bars[page] = drawn;
+        }
+    }
+
+    public bool IsLinkedAppInFront => LinkedWindow() is not null;
+
+    public SendKeysResult SendKeys(string shortcut)
+    {
+        var parsed = KeyShortcut.Parse(shortcut);
+        if (manifest.Apps.Count == 0)
+        {
+            throw new InvalidOperationException($"{PluginManifest.FileName} has no \"apps\", so there is nothing to send keys to");
+        }
+
+        var result = LinkedWindow() is { } window ? services.Windows.SendShortcut(parsed, window.Window) : SendKeysResult.AppNotInFront;
+        var reason = result switch
+        {
+            SendKeysResult.AppIsAdministrator => "the app runs as administrator and Windows does not let others type into it",
+            SendKeysResult.Taken => "another program on this PC uses it",
+            SendKeysResult.Refused => "Windows did not accept it",
+            _ => null,
+        };
+        if (reason is not null)
+        {
+            Log($"{shortcut} was not sent: {reason}");
+        }
+
+        return result;
+    }
+
+    private FrontWindow? LinkedWindow() => services.Windows.ReadFront() is { IsPassing: false } front && manifest.Apps.Any(front.Is) ? front : null;
+
     public Tile CreateShortcut(string target, string label) => new(
         label,
         g => AppKey.DrawShortcut(g, target, label, services.Windows, Theme),
@@ -311,11 +388,12 @@ internal sealed class PluginSession : IPluginHost
     public void ShowPage(string page)
     {
         CheckDeclared(manifest.Pages, page, "page");
-        services.Navigate(navigator => navigator.GoTo(PluginManager.PageName(manifest, page)));
+        Navigate(navigator => navigator.GoTo(PluginManager.PageName(manifest, page)));
     }
 
-    public void ShowHome() => services.Navigate(navigator => navigator.Home());
-    public void GoBack() => services.Navigate(navigator => navigator.Back());
+    public void ShowHome() => Navigate(navigator => navigator.Home());
+    public void GoBack() => Navigate(navigator => navigator.Back());
+    private void Navigate(Action<Navigator> change) => services.Navigate(manifest.Id, change);
     public void Open(string target, string arguments = "", bool newWindow = false) => services.Windows.Open(target, arguments, newWindow);
     public Bitmap? ReadIcon(string target, int size) => services.Windows.ReadIcon(target, size);
     public Task<WeatherReport> GetWeatherAsync(string location, TemperatureUnit unit) => services.Weather.Get(location, unit);
@@ -382,7 +460,7 @@ internal sealed class PluginSession : IPluginHost
     private JsonElement? Value(string setting, JsonValueKind wanted, params SettingKind[] kinds)
     {
         var declared = Declared(setting, kinds);
-        if (values.TryGetValue(setting, out var value))
+        if (setup.Values.TryGetValue(setting, out var value))
         {
             var kind = value.ValueKind == JsonValueKind.False ? JsonValueKind.True : value.ValueKind;
             if (kind == wanted)

@@ -71,6 +71,10 @@ public sealed class PluginGuideTests : IDisposable
     [InlineData("\"label\": \"Counter\" }", "\"label\": \"Counter\" }, { \"id\": \"b\", \"label\": \"B\" }", "nothing was shown for the key \"b\". Call SetKey(\"b\", ...) in Start")]
     [InlineData("\"settings\": [", "\"settings\": [ { \"name\": \"a\", \"label\": \"A\", \"type\": \"colour\" },", "\"colour\" is not a type of setting. Use text, number, choice, toggle, folders, pick, picks, action or note")]
     [InlineData("\"settings\": [", "\"settings\": [ { \"name\": \"a\", \"label\": \"A\", \"type\": \"number\", \"default\": \"5\" },", "the \"default\" of the setting \"a\" must be a number")]
+    [InlineData("\"keys\"", "\"apps\": [ \"editor\" ], \"keys\"", "\"apps\" has \"editor\". Use a program name such as \"notepad.exe\", without a path, or an app ID from Get-StartApps")]
+    [InlineData("\"keys\"", "\"apps\": [ \"editor.exe\" ], \"keys\"", "\"apps\" needs a page to open")]
+    [InlineData("\"keys\"", "\"pages\": [ { \"id\": \"p\", \"label\": \"P\", \"takeOver\": { \"back\": true } } ], \"keys\"", "\"takeOver\" of page \"p\" needs a \"reason\", which the user sees")]
+    [InlineData("\"keys\"", "\"pages\": [ { \"id\": \"p\", \"label\": \"P\", \"takeOver\": { \"back\": true, \"reason\": \"r\" } } ], \"keys\"", "the page \"p\" declares \"takeOver\" but never calls SetBars(\"p\", ...)")]
     [InlineData("\"keys\"", "\"pages\": [ { \"id\": \"p\", \"label\": \"P\", \"list\": \"a\" } ], \"keys\"", "the \"list\" of page \"p\" must be a folders or picks setting")]
     public void MistakesAreExplained(string good, string bad, string message)
     {
@@ -100,6 +104,30 @@ public sealed class PluginGuideTests : IDisposable
         (code, text) = Check(Example("Counter"), "--seconds", "1", "--action", "clear");
         Assert.Equal(1, code);
         Assert.Contains("the plugin has no action \"clear\"", text);
+    }
+
+    [Fact]
+    public void NotepadToolsPressesOnlyTheChosenShortcuts()
+    {
+        var presses = Enumerable.Range(1, 8).SelectMany(place => new[] { "--press", $"tools/{place}" });
+        var (code, text) = Check([Example("NotepadTools"), "--seconds", "1", .. presses]);
+        Assert.Equal(0, code);
+        Assert.Contains("Page \"tools\": Bold, Italic, Link, Clear format, Save, Undo, Copy, Paste", text);
+        Assert.Equal(["Ctrl+B", "Ctrl+I", "Ctrl+K", "Ctrl+Space", "Ctrl+S", "Ctrl+Z", "Ctrl+C", "Ctrl+V"],
+            text.Split('\n').Where(line => line.Contains("it would press")).Select(line => line.Split("press ")[1].Split(' ')[0]));
+        Assert.Contains("Bold, Italic, Strike, Find", Check(Example("NotepadTools"), "--seconds", "1", "--set", "third=Strikethrough", "--set", "fourth=Find").Text);
+    }
+
+    [Fact]
+    public void AuroraWorksWithAndWithoutTheBars()
+    {
+        var (code, text) = Check(Example("Aurora"), "--seconds", "1", "--pictures", folder.FullName, "--press", "open", "--press", "sky/1", "--press", "sky/back");
+        Assert.Equal(0, code);
+        Assert.Contains("The deck would now show the page \"home\"", text);
+        Assert.True(File.Exists(Path.Combine(folder.FullName, "deck-sky.png")));
+        (code, text) = Check(Example("Aurora"), "--seconds", "1", "--refuse", "--press", "open", "--press", "sky/1");
+        Assert.Equal(0, code);
+        Assert.Contains("(refused now)", text);
     }
 
     [Fact]

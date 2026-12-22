@@ -15,8 +15,10 @@ public class SettingsTests
         var windows = new FakeWindows();
         var weather = new WeatherSource(_ => throw new InvalidOperationException(), time, _ => { });
         var plugins = new PluginManager();
-        plugins.Discover(Path.Combine(AppContext.BaseDirectory, "plugins"), new PluginServices(windows, weather, time, _ => { }, _ => { }, () => false, Path.GetTempPath()));
-        return SettingsFile.Parse(json, 5, 3, new KeyServices(windows, new Navigator(), new ClockWeather(weather), plugins, time, () => false));
+        plugins.Discover(Path.Combine(AppContext.BaseDirectory, "plugins"), new PluginServices(windows, weather, time, (_, _) => { }, _ => { }, () => false, Path.GetTempPath()));
+        var navigator = new Navigator();
+        return SettingsFile.Parse(json, 5, 3, new KeyServices(windows, navigator, new ClockWeather(weather), plugins, time, () => false,
+            new AppTools(plugins, navigator, windows, time), new HomeFade(time)));
     }
 
     private static Settings ParseHome(string keys, string more = "") => Parse($$"""

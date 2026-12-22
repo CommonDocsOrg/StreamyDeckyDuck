@@ -17,7 +17,8 @@ public static class PluginCheck
 {
     public const string Usage =
         "Usage: --check-plugin <folder with plugin.json> [--pictures <folder>] [--press <key id>] [--press <page id>/<number>] [--action <setting>] "
-        + "[--set <setting>=<value>] [--data <folder>] [--seconds <1 to 600>]";
+        + "[--set <setting>=<value>] [--data <folder>] [--seconds <1 to 600>] [--refuse]\n"
+        + "Bars of a page that takes them over are pressed with <page id>/bottom1 to bottom5 and <page id>/back.";
 
     private const string SampleWeather = """
         {"current":{"temperature_2m":41,"apparent_temperature":35,"relative_humidity_2m":48,"weather_code":2,"is_day":1,"wind_speed_10m":12,"wind_direction_10m":315},
@@ -32,6 +33,7 @@ public static class PluginCheck
     {
         string? folder = null, pictures = null, data = null;
         var watch = TimeSpan.FromSeconds(3);
+        var refuse = false;
         var presses = new List<(bool IsAction, string Name)>();
         var values = new Dictionary<string, JsonElement>();
         for (var i = 0; i < arguments.Count; i++)
@@ -50,6 +52,9 @@ public static class PluginCheck
                 case "--action" when value is not null:
                     presses.Add((true, value));
                     i++;
+                    break;
+                case "--refuse":
+                    refuse = true;
                     break;
                 case "--data" when value is not null:
                     data = value;
@@ -82,7 +87,7 @@ public static class PluginCheck
         var write = TextWriter.Synchronized(output);
         try
         {
-            Check(Path.GetFullPath(folder), pictures, data, watch, presses, values, write, problems);
+            Check(Path.GetFullPath(folder), pictures, data, watch, presses, new PluginSetup(true, values) { MayTakeOver = !refuse, MayHideHome = !refuse }, write, problems);
         }
         catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -100,7 +105,7 @@ public static class PluginCheck
 
     private static void Check(
         string folder, string? pictures, string? dataFolder, TimeSpan watch, List<(bool IsAction, string Name)> presses,
-        Dictionary<string, JsonElement> values, TextWriter output, List<string> problems)
+        PluginSetup setup, TextWriter output, List<string> problems)
     {
         var file = Path.Combine(folder, PluginManifest.FileName);
         if (!File.Exists(file))
@@ -111,7 +116,7 @@ public static class PluginCheck
         var manifest = PluginManifest.Parse(File.ReadAllText(file));
         output.WriteLine($"Plugin: {manifest.Name} {manifest.Version} ({manifest.Id})");
         problems.AddRange(ProblemsIn(manifest));
-        problems.AddRange(values.Keys.Where(name => manifest.Settings.All(s => s.Name != name)).Select(name => $"--set: there is no setting \"{name}\""));
+        problems.AddRange(setup.Values.Keys.Where(name => manifest.Settings.All(s => s.Name != name)).Select(name => $"--set: there is no setting \"{name}\""));
         var dll = Path.Combine(folder, manifest.Entry);
         if (!File.Exists(dll))
         {
@@ -128,8 +133,8 @@ public static class PluginCheck
                 address => Task.FromResult(address.Contains("geocoding") ? """{"results":[{"name":"Sample place","latitude":1,"longitude":2}]}""" : SampleWeather),
                 TimeProvider.System, _ => { });
             var services = new PluginServices(
-                new WindowsWithoutActions(new WindowsActions(Log), Log), weather, TimeProvider.System,
-                navigate =>
+                new WindowsWithoutActions(new WindowsActions(Log), manifest.Apps, Log), weather, TimeProvider.System,
+                (_, navigate) =>
                 {
                     lock (navigator)
                     {
@@ -139,7 +144,7 @@ public static class PluginCheck
                 },
                 Log, () => false, data.FullName);
             var loader = new PluginLoader(dll);
-            var session = new PluginSession(manifest, loader.Create, values, new Theme(), services);
+            var session = new PluginSession(manifest, loader.Create, setup, new Theme(), services);
             var views = manifest.Keys.Concat(manifest.Pages).Select(view => view.Id).ToHashSet();
 
             // Everything counts as being on the deck, so that all repeated work runs.
@@ -203,12 +208,61 @@ public static class PluginCheck
                 Show("page", page, session.Page(page.Id), "SetPage");
             }
 
+            foreach (var page in manifest.Pages.Where(page => page.TakeOverReason is not null || page.HideHomeReason is not null))
+            {
+                ShowDeck(page);
+            }
+
             foreach (var note in manifest.Settings.Where(setting => setting.Kind == SettingKind.Note))
             {
                 output.WriteLine($"Note \"{note.Name}\": {session.Note(note.Name)}");
             }
 
             session.End();
+
+            void ShowDeck(PluginView page)
+            {
+                foreach (var (what, reason) in new[] { ("replaces the user's bars", page.TakeOverReason), ("hides the Home key", page.HideHomeReason) })
+                {
+                    if (reason is not null)
+                    {
+                        output.WriteLine($"Page \"{page.Id}\" {what}{(setup.MayTakeOver ? "" : " (refused now)")}. The user sees this reason: {reason}");
+                    }
+                }
+
+                var bars = session.Bars(page.Id);
+                if (page.TakeOverReason is not null && setup.MayTakeOver && bars is not { BottomRow.Count: > 0 } and not { Back: not null })
+                {
+                    problems.Add($"the page \"{page.Id}\" declares \"takeOver\" but never calls SetBars(\"{page.Id}\", ...)");
+                }
+
+                if (pictures is null || session.Page(page.Id) is not { } tiles)
+                {
+                    return;
+                }
+
+                // All 15 keys. Places of the user's own keys are left empty.
+                const int columns = 5, rows = 3;
+                var deck = new DrawnTile?[columns * rows];
+                for (var place = 0; place < (columns - 1) * (rows - 1); place++)
+                {
+                    deck[place / (columns - 1) * columns + 1 + place % (columns - 1)] = tiles.ElementAtOrDefault(place);
+                }
+
+                if (setup.MayTakeOver)
+                {
+                    deck[0] = bars?.Back;
+                    deck[columns] = page.HideHomeReason is not null ? bars?.Home : null;
+                    for (var place = 0; place < columns; place++)
+                    {
+                        deck[(rows - 1) * columns + place] = bars?.BottomRow.ElementAtOrDefault(place);
+                    }
+                }
+
+                var picture = Path.Combine(Directory.CreateDirectory(pictures).FullName, $"deck-{page.Id}.png");
+                Save(picture, deck, columns);
+                output.WriteLine($"Picture: {picture}");
+            }
 
             void Show(string kind, PluginView view, IReadOnlyList<DrawnTile>? tiles, string method)
             {
@@ -248,9 +302,9 @@ public static class PluginCheck
     /// <summary>Mistakes that the app itself would not stop at.</summary>
     private static IEnumerable<string> ProblemsIn(PluginManifest manifest)
     {
-        if (manifest.Keys.Count == 0)
+        if (manifest.Keys.Count == 0 && manifest.Apps.Count == 0)
         {
-            yield return "\"keys\" is empty, so the user has nothing to put on the deck";
+            yield return "\"keys\" is empty and there are no \"apps\", so the user cannot get to the plugin";
         }
 
         foreach (var (what, names) in new[]
@@ -307,12 +361,13 @@ public static class PluginCheck
         }
     }
 
-    private static DrawnTile? TileFor(PluginSession session, string press) =>
-        press.Split('/') is [var page, var number] && int.TryParse(number, out var at)
-            ? session.Page(page)?.ElementAtOrDefault(at - 1)
-            : session.Key(press);
+    private static DrawnTile? TileFor(PluginSession session, string press) => press.Split('/') is not [var page, var place] ? session.Key(press)
+        : int.TryParse(place, out var at) ? session.Page(page)?.ElementAtOrDefault(at - 1)
+        : place == "back" ? session.Bars(page)?.Back
+        : place.StartsWith("bottom") && int.TryParse(place["bottom".Length..], out at) ? session.Bars(page)?.BottomRow.ElementAtOrDefault(at - 1)
+        : null;
 
-    private static void Save(string path, IReadOnlyList<DrawnTile> tiles, int columns)
+    private static void Save(string path, IReadOnlyList<DrawnTile?> tiles, int columns)
     {
         const int size = 144, gap = 16;
         var rows = columns == 1 ? 1 : Math.Max(2, (tiles.Count + columns - 1) / columns);
@@ -325,9 +380,9 @@ public static class PluginCheck
             {
                 var place = new Rectangle(i % columns * (size + gap) + gap / 2, i / columns * (size + gap) + gap / 2, size, size);
                 g.FillRectangle(Brushes.Black, place);
-                if (i < tiles.Count)
+                if (i < tiles.Count && tiles[i] is { } tile)
                 {
-                    using var picture = Ui.ToBitmap(tiles[i].Image);
+                    using var picture = Ui.ToBitmap(tile.Image);
                     g.DrawImage(picture, place);
                 }
             }
@@ -337,8 +392,21 @@ public static class PluginCheck
     }
 
     /// <summary>Reads apps and icons from this PC, but only reports what would have been opened or pressed.</summary>
-    private sealed class WindowsWithoutActions(IWindowsActions real, Action<string> log) : IWindowsActions
+    private sealed class WindowsWithoutActions(IWindowsActions real, IReadOnlyList<string> apps, Action<string> log) : IWindowsActions
     {
+        /// <summary>The plugin's first app counts as being in front all the time.</summary>
+        public FrontWindow? ReadFront() => apps.Count == 0 ? null
+            : FrontWindow.IsProgramName(apps[0]) ? new FrontWindow(1, apps[0], [], false)
+            : new FrontWindow(1, null, [apps[0].Contains('!') ? apps[0] : apps[0] + "!App"], false);
+
+        public bool IsOnScreen(nint window) => true;
+
+        public SendKeysResult SendShortcut(KeyShortcut shortcut, nint window)
+        {
+            log($"it would press {shortcut.Text} in {apps[0]}");
+            return SendKeysResult.Sent;
+        }
+
         public void Open(string target, string arguments, bool newWindow) =>
             log($"it would open {target}{(arguments.Length > 0 ? $" {arguments}" : "")}{(newWindow ? " in a new window" : "")}");
 
