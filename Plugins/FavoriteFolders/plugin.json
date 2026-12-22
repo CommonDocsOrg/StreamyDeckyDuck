@@ -1,0 +1,13 @@
+{
+  "contract": 1,
+  "id": "favorite-folders",
+  "name": "Favorite Folders",
+  "version": "1.0",
+  "description": "A page with your favorite places on this PC.",
+  "entry": "FavoriteFolders.dll",
+  "keys": [ { "id": "open", "label": "Favorite Folders" } ],
+  "pages": [ { "id": "folders", "label": "Favorite Folders", "list": "folders" } ],
+  "settings": [
+    { "name": "folders", "label": "Folders", "type": "folders", "default": [ "shell:Downloads" ] }
+  ]
+}

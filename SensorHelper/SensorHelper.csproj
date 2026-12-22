@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A separate program with administrator rights, so it is one file, does one thing and shares no folder with the app.
+    Raise Version with every change to it: that is how the app knows that the installed copy is old.
+  -->
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <AssemblyName>StreamyDeckyDuckSensors</AssemblyName>
+    <AssemblyTitle>StreamyDeckyDuck sensor helper</AssemblyTitle>
+    <Product>StreamyDeckyDuck</Product>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <RootNamespace>SensorHelper</RootNamespace>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <DebugType>embedded</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.2" />
+    <Compile Include="..\Plugins\PcStats\SensorFeed.cs" />
+  </ItemGroup>
+
+</Project>

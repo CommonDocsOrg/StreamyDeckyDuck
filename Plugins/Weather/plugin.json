@@ -1,0 +1,14 @@
+{
+  "contract": 1,
+  "id": "weather",
+  "name": "Weather",
+  "version": "1.0",
+  "description": "Detailed weather for one place. Weather data by Open-Meteo.com (CC BY 4.0), rounded.",
+  "entry": "Weather.dll",
+  "keys": [ { "id": "open", "label": "Weather" } ],
+  "pages": [ { "id": "details", "label": "Weather" } ],
+  "settings": [
+    { "name": "location", "label": "ZIP code or city", "type": "text", "default": "" },
+    { "name": "unit", "label": "Unit", "type": "choice", "options": [ "fahrenheit", "celsius" ], "default": "fahrenheit" }
+  ]
+}

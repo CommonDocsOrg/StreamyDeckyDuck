@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <ProjectReference Include="..\StreamyDeckyDuck.csproj" />
+    <!-- Plugins are loaded from their DLLs, so their logic is compiled in to test it directly. -->
+    <Compile Include="..\Plugins\TopApps\Usage.cs" LinkBase="TopApps" />
+    <Compile Include="..\Plugins\PcStats\Reading.cs" LinkBase="PcStats" />
+    <Compile Include="..\Plugins\PcStats\SensorFeed.cs;..\Plugins\PcStats\SensorClient.cs;..\Plugins\PcStats\HelperService.cs;..\Plugins\PcStats\HelperReadings.cs" LinkBase="PcStats" />
+    <Compile Include="..\SensorHelper\SensorServer.cs" LinkBase="SensorHelper" />
+  </ItemGroup>
+
+  <Import Project="..\CopyPlugins.targets" />
+
+</Project>

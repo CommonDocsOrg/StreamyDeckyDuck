@@ -1,0 +1,116 @@
+{
+  "version": 3,
+  "weather": {
+    "location": "",
+    "unit": "fahrenheit"
+  },
+  "gestures": {
+    "holdMs": 500,
+    "doubleTapMs": 300
+  },
+  "colors": {
+    "barBackground": "#2D0B4E",
+    "barIcon": "#FF2EC4",
+    "barIconInactive": "#5A3580",
+    "gridBackground": "#000000",
+    "gridText": "#C9A0FF",
+    "clockText": "#EBDCFF",
+    "weatherIcon": "#FF2EC4",
+    "mutedBackground": "#FF2EC4",
+    "mutedIcon": "#000000"
+  },
+  "leftBar": [
+    {
+      "type": "back"
+    },
+    {
+      "type": "home"
+    },
+    {
+      "type": "clock",
+      "format": "h:mm",
+      "page": "plugin:weather"
+    }
+  ],
+  "bottomBar": [
+    {
+      "type": "media",
+      "action": "playPause",
+      "hold": "previous"
+    },
+    {
+      "type": "media",
+      "action": "next"
+    },
+    {
+      "type": "media",
+      "action": "volumeDown",
+      "doubleTap": "mute",
+      "hold": "muteOn"
+    },
+    {
+      "type": "media",
+      "action": "volumeUp"
+    }
+  ],
+  "pages": [
+    {
+      "name": "home",
+      "keys": [
+        {
+          "type": "plugin",
+          "plugin": "top-apps",
+          "key": "app1"
+        },
+        {
+          "type": "plugin",
+          "plugin": "top-apps",
+          "key": "app2"
+        },
+        {
+          "type": "plugin",
+          "plugin": "top-apps",
+          "key": "app3"
+        },
+        {
+          "type": "plugin",
+          "plugin": "top-apps",
+          "key": "app4"
+        },
+        {
+          "type": "plugin",
+          "plugin": "weather",
+          "key": "open"
+        },
+        {
+          "type": "plugin",
+          "plugin": "pc-stats",
+          "key": "open"
+        },
+        {
+          "type": "plugin",
+          "plugin": "favorite-folders",
+          "key": "open"
+        }
+      ]
+    }
+  ],
+  "plugins": {
+    "favorite-folders": {
+      "enabled": true,
+      "settings": {
+        "folders": [
+            "shell:Downloads",
+            "shell:Desktop"
+          ]
+      }
+    },
+    "weather": {
+      "enabled": true,
+      "settings": {
+        "location": "",
+        "unit": "fahrenheit"
+      }
+    }
+  }
+}

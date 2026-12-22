@@ -1,0 +1,20 @@
+{
+  "contract": 1,
+  "id": "pc-stats",
+  "name": "PC stats",
+  "version": "1.0",
+  "description": "Live load, temperatures, fans, memory, drives and network of this PC. Temperatures of the CPU, motherboard and drives, and case fans, need a helper.",
+  "entry": "PcStats.dll",
+  "keys": [ { "id": "open", "label": "PC stats" } ],
+  "pages": [ { "id": "stats", "label": "PC stats", "list": "show" } ],
+  "settings": [
+    { "name": "show", "label": "Readings", "type": "picks",
+      "default": [ "cpu-load", "gpu-load", "gpu-temp", "gpu-fan", "memory", "drive:C", "network", "specs" ] },
+    { "name": "unit", "label": "Temperatures", "type": "choice", "options": [ "celsius", "fahrenheit" ], "default": "celsius" },
+    { "name": "helper", "label": "CPU temperature, fans", "type": "note" },
+    { "name": "turnOn", "label": "Turn on CPU temperature and fans", "type": "action",
+      "confirm": "Windows only lets administrators read these sensors, so this installs a small helper in Program Files. It only reads sensors, and runs only while PC stats is on the deck.\n\nWindows will ask for permission next. It will say that the publisher is unknown, because this app is not signed." },
+    { "name": "remove", "label": "Remove the helper", "type": "action",
+      "confirm": "This deletes the helper that reads CPU temperature, fans and drive temperatures. Windows will ask for permission next." }
+  ]
+}

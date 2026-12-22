@@ -1,0 +1,13 @@
+<Project>
+  <ItemGroup>
+    <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Tells CopyPlugins.targets which files make up the plugin. -->
+  <Target Name="GetPluginFiles" DependsOnTargets="Build" Returns="@(PluginFile)">
+    <ItemGroup>
+      <FoundPluginFile Include="$(TargetDir)**\*" Exclude="$(TargetDir)**\*.pdb" />
+      <!-- RecursiveDir does not reach the project that asked, so pass the folder on as our own metadata. -->
+      <PluginFile Include="@(FoundPluginFile)" PluginFolder="$(MSBuildProjectName)\%(RecursiveDir)" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,17 @@
+<Project>
+  <!-- Shared by all plugins in this folder. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <UseWindowsForms>true</UseWindowsForms>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <Copyright>Copyright (C) 2026 StreamyDeckyDuck contributors</Copyright>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The app has its own copy of the contracts, which must be the one that is used. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\Contracts\StreamyDeckyDuck.Plugins.csproj" Private="false" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>

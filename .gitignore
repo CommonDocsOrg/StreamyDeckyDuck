@@ -1,0 +1,22 @@
+# Built files
+bin/
+obj/
+/app/
+/TestResults/
+
+# This PC's own settings, their backups, counts and logs. Only the sample is shared.
+deck-settings*.json
+*.json.new
+!deck-settings.sample.json
+/data/
+/logs/
+
+# Editors, tools and Windows
+.vs/
+.vscode/
+.idea/
+.claude/
+*.user
+*.log
+*.binlog
+Thumbs.db

@@ -1,0 +1,22 @@
+{
+  "contract": 1,
+  "id": "top-apps",
+  "name": "Top apps",
+  "version": "1.0",
+  "description": "Keys for the four apps you use most. While this is on, it counts how often you open or switch to each app. The counts stay on this PC. Window titles, files and web pages are never read.",
+  "entry": "TopApps.dll",
+  "keys": [
+    { "id": "app1", "label": "Top app 1" },
+    { "id": "app2", "label": "Top app 2" },
+    { "id": "app3", "label": "Top app 3" },
+    { "id": "app4", "label": "Top app 4" }
+  ],
+  "settings": [
+    { "name": "pin1", "label": "Always on key 1", "type": "pick", "default": "" },
+    { "name": "pin2", "label": "Always on key 2", "type": "pick", "default": "" },
+    { "name": "pin3", "label": "Always on key 3", "type": "pick", "default": "" },
+    { "name": "pin4", "label": "Always on key 4", "type": "pick", "default": "" },
+    { "name": "excluded", "label": "Never count or show", "type": "picks", "default": [] },
+    { "name": "clear", "label": "Clear history", "type": "action", "confirm": "Forget how often you used each app and start counting again?" }
+  ]
+}

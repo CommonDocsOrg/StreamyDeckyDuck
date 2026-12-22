@@ -1,0 +1,13 @@
+<Project>
+  <!-- Builds every plugin and puts it in the plugins folder beside the program. -->
+  <ItemGroup>
+    <PluginProject Include="$(MSBuildThisFileDirectory)Plugins\*\*.csproj" />
+  </ItemGroup>
+  <Target Name="CopyPlugins" AfterTargets="Build">
+    <MSBuild Projects="@(PluginProject)" Targets="Restore" Properties="Configuration=$(Configuration);ForRestore=true" />
+    <MSBuild Projects="@(PluginProject)" Targets="GetPluginFiles" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="BuiltPluginFile" />
+    </MSBuild>
+    <Copy SourceFiles="@(BuiltPluginFile)" DestinationFiles="$(OutDir)plugins\%(BuiltPluginFile.PluginFolder)%(Filename)%(Extension)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>
