@@ -6,6 +6,9 @@
 #ifndef Name
   #define Name "StreamyDeckyDuck"
 #endif
+#ifndef Commit
+  #define Commit "unknown"
+#endif
 #ifndef Id
   #define Id "7B0B5B0E-6E0B-4C39-9B0C-3C1D0F6E5D51"
 #endif
@@ -17,10 +20,11 @@ AppVersion={#ShownVersion}
 AppVerName={#Name} {#ShownVersion}
 AppPublisher=StreamyDeckyDuck contributors
 AppPublisherURL={#Repository}
+AppComments=Built from commit {#Commit}
 AppCopyright=Copyright (C) 2026 StreamyDeckyDuck contributors
 VersionInfoVersion={#Version}
 VersionInfoDescription={#Name} setup
-VersionInfoProductTextVersion={#ShownVersion}
+VersionInfoProductTextVersion={#ShownVersion}, commit {#Commit}
 ; For this user only, so Windows does not ask for an administrator.
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\{#Name}
@@ -59,6 +63,7 @@ Name: autostart; Description: "Start with Windows"; Flags: unchecked; Check: Not
 [InstallDelete]
 ; What came with the version before. Plugins that the user added are elsewhere.
 Type: filesandordirs; Name: "{app}\plugins\FavoriteFolders"
+Type: filesandordirs; Name: "{app}\plugins\NotepadTools"
 Type: filesandordirs; Name: "{app}\plugins\PcStats"
 Type: filesandordirs; Name: "{app}\plugins\TopApps"
 Type: filesandordirs; Name: "{app}\plugins\Weather"

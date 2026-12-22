@@ -20,11 +20,16 @@ foreach ($file in $compiler, (Join-Path $tool 'tools\ISCmplr.dll')) {
     if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Pyrsys B\.V\.') { throw "$file is not signed by the makers of Inno Setup." }
 }
 
+# The programs say which commit they are made from, and whether anything was changed since.
+$commit = git -C $project rev-parse HEAD
+if ($LASTEXITCODE -ne 0) { throw 'The setup program is made from a Git clone, so that it can name its commit.' }
+if (git -C $project status --porcelain) { $commit += '-changed' }
+
 # No debugging files, and no folder names of this PC in the programs.
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
 $app = Join-Path $work 'app'
 dotnet publish (Join-Path $project 'StreamyDeckyDuck.csproj') -c Release -o $app --artifacts-path (Join-Path $work 'build') --nologo -v quiet `
-    -p:Installer=true -p:DebugType=none -p:DebugSymbols=false -p:Deterministic=true "-p:PathMap=$project=/src"
+    -p:Installer=true -p:DebugType=none -p:DebugSymbols=false -p:Deterministic=true "-p:Commit=$commit" "-p:PathMap=$project=/src"
 if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
 
 # .NET's own license and notices, from the packages that were just used.
@@ -39,10 +44,10 @@ foreach ($part in $runtime) {
 }
 Copy-Item (Join-Path $tool 'tools\license.txt') (Join-Path $app 'licenses\InnoSetup.txt')
 
-$arguments = @("/DSource=$app", "/DOutput=$([IO.Path]::GetFullPath($Output))", "/DName=$Name", '/Qp')
+$arguments = @("/DSource=$app", "/DOutput=$([IO.Path]::GetFullPath($Output))", "/DName=$Name", "/DCommit=$commit", '/Qp')
 if ($Id) { $arguments += "/DId=$Id" }
 & $compiler @arguments (Join-Path $PSScriptRoot 'setup.iss')
 if ($LASTEXITCODE -ne 0) { throw 'The setup program could not be made.' }
 $setup = Join-Path ([IO.Path]::GetFullPath($Output)) "$($Name -replace ' ')-Setup-0.0.1.exe"
-Write-Host "Made $setup"
+Write-Host "Made $setup from commit $commit"
 Get-FileHash $setup -Algorithm SHA256 | Select-Object -ExpandProperty Hash

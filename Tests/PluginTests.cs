@@ -512,7 +512,7 @@ public sealed class PluginTests : IDisposable
             File.WriteAllText(Path.Combine(folder.CreateSubdirectory(name).FullName, PluginManifest.FileName), manifest);
     }
 
-    /// <summary>The two plugins that come with the app, loaded from their DLLs.</summary>
+    /// <summary>Plugins that come with the app, loaded from their DLLs.</summary>
     [Fact]
     public void ShippedPluginsWork()
     {
@@ -523,7 +523,7 @@ public sealed class PluginTests : IDisposable
               "pages": [ { "name": "home", "keys": [
                 { "type": "plugin", "plugin": "favorite-folders" }, { "type": "plugin", "plugin": "weather" } ] } ] }
             """);
-        Until(() => controller.Plugins.Plugins.Where(p => p.Manifest.Pages.Count > 0).All(p => p.Session is { } s && s.Key("open") is not null && s.Page(p.Manifest.Pages[0].Id) is not null));
+        Until(() => controller.Plugins.Plugins.Where(p => p.Manifest.Keys.Any(key => key.Id == "open")).All(p => p.Session is { } s && s.Key("open") is not null && s.Page(p.Manifest.Pages[0].Id) is not null));
         Assert.Equal(["Downloads", "work"], controller.Plugins.Find("favorite-folders")!.Session!.Page("folders")!.Select(t => t.Name));
         Until(() => controller.Plugins.Find("weather")!.Session!.Page("details")!.Single().Name == "Weather set city");
 
@@ -533,6 +533,17 @@ public sealed class PluginTests : IDisposable
         deck.Tap(ToPage);
         Until(() => windows.Did.Count > 0);
         Assert.Equal(@"open D:\work []", windows.Did[0]);
+    }
+
+    [Fact]
+    public void ACopyThatTheUserAddedOfAPluginThatComesWithTheAppIsSkipped()
+    {
+        var shipped = Path.Combine(AppContext.BaseDirectory, "plugins");
+        Assert.Equal(["FavoriteFolders", "NotepadTools", "PcStats", "TopApps", "Weather"], Directory.GetDirectories(shipped).Select(own => Path.GetFileName(own)).Order());
+        controller.Plugins.Discover(shipped, controller.PluginServices);
+        controller.Plugins.Discover(shipped, controller.PluginServices);
+        Assert.Equal(5, controller.Plugins.Plugins.Count);
+        Assert.True(Logged("there is already a plugin with the id \"notepad-tools\""));
     }
 
     [Fact]

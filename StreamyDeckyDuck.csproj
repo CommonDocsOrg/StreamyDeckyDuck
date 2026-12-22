@@ -26,6 +26,7 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup Condition="'$(Installer)' == 'true'">
+    <AssemblyMetadata Include="Commit" Value="$(Commit)" />
     <None Include="docs/plugin-guide.md" Link="plugin-kit/plugin-guide.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Examples/**" Exclude="Examples/**/bin/**;Examples/**/obj/**" Link="plugin-kit/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

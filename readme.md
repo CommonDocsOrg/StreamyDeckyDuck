@@ -1,7 +1,7 @@
 # StreamyDeckyDuck
 
 A Windows app that runs a 15-key Elgato Stream Deck without Elgato's software: a clock with the weather, media keys, app
-shortcuts, your most used apps, PC stats and plugins, with a settings window where you drag the keys into place.
+shortcuts, your most used apps, tools for the app in front, PC stats and plugins, with a settings window where you drag the keys into place.
 
 **Super Alpha 0.01: this is an early test version. Expect rough edges.**
 
@@ -128,9 +128,14 @@ them in Settings > Keys. It uses [LibreHardwareMonitorLib](https://github.com/Li
 
 **Tools for an app** are plugins whose keys go with a Windows app. The deck can open them when you switch to the app: turn that on under Settings >
 General, or for one plugin under Settings > Plugins. The app looks only at which program is in front, never at window titles or contents.
-`Examples/NotepadTools` is one, for Windows Notepad: bold, italic, link, clear formatting, save, undo, copy and paste. (Notepad has no underline.)
-`Examples/Aurora` shows a page that uses the whole deck. Neither is on by default; the [plugin guide](docs/plugin-guide.md) says how to build and
-install a plugin. You can refuse a plugin the bottom row, Back or hiding Home in its settings, and Home always works.
+You can refuse a plugin the bottom row, Back or hiding Home in its settings, and Home always works.
+
+**Notepad tools** is one, for Windows Notepad: bold, italic, link, clear formatting, save, undo, copy and paste. Two of the keys can be changed in its
+settings. (Notepad has no underline.) It comes with the app, and until you turn on opening by itself, it only shows on the Home key while Notepad is in
+front. It presses Notepad's own shortcuts, and only then.
+
+Notepad tools is also an example for plugin authors. So is `Examples/Aurora`, a page that uses the whole deck, which does not come with the app; the
+[plugin guide](docs/plugin-guide.md) says how to build and install it.
 
 ## The sensor helper (optional)
 

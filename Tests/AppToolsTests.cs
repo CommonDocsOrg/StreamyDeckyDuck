@@ -150,6 +150,52 @@ public sealed class AppToolsTests : IDisposable
         return "nothing";
     }
 
+    // ---- The one that comes with the app
+
+    [Fact]
+    public void NotepadToolsWaitOnTheHomeKeyForNewUsers()
+    {
+        var folder = Directory.CreateTempSubdirectory("deck-notepad");
+        try
+        {
+            var own = folder.CreateSubdirectory("NotepadTools").FullName;
+            foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "plugins", "NotepadTools"), "*.*"))
+            {
+                File.Copy(file, Path.Combine(own, Path.GetFileName(file)));
+            }
+
+            controller.Plugins.Discover(folder.FullName, controller.PluginServices);
+            File.Copy(Path.Combine(AppContext.BaseDirectory, SettingsFile.SampleName), path, overwrite: true); // what a new user starts with
+            controller.Tick();
+            var tools = controller.Plugins.Find("notepad-tools")!;
+            for (var tries = 0; tools.Session?.Page("tools") is null && tries < 1000; tries++)
+            {
+                Thread.Sleep(2);
+            }
+
+            GoTo("notepad.exe", 3000);
+            deck.Tap(FirstTile);
+            Pass(1000);
+            Thread.Sleep(100);
+            Assert.Empty(Did());
+            deck.Tap(Home);
+            Pass(1000);
+            Assert.StartsWith("keys Ctrl+B", Showing());
+        }
+        finally
+        {
+            controller.Plugins.End();
+            try
+            {
+                folder.Delete(recursive: true);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Its DLL stays in use until the tests end.
+            }
+        }
+    }
+
     // ---- Opening by itself
 
     [Fact]

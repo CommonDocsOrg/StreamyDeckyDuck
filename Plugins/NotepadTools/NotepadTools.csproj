@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Its code is the example, which plugin authors also get. So there is only one copy of it. -->
+  <ItemGroup>
+    <Compile Include="..\..\Examples\NotepadTools\*.cs" />
+    <None Include="..\..\Examples\NotepadTools\plugin.json" Link="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

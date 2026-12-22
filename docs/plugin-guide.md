@@ -237,7 +237,8 @@ programs type into it), `KeysHeld` (the user holds Ctrl, for example), `Taken` (
 A shortcut is any of Ctrl, Shift and Alt, and then one of: a letter, a digit, F1 to F24, Enter, Esc, Tab, Space, Backspace, Insert, Delete, Home,
 End, PageUp, PageDown, Left, Right, Up, Down, Plus, Minus, Comma, Period. The Windows key cannot be sent.
 
-You are never told a window's title or what is in it. See `NotepadTools` in the examples folder.
+You are never told a window's title or what is in it. See `NotepadTools` in the examples folder. It also comes
+with the app, so give your copy another `id` in `plugin.json`: of two plugins with the same `id`, the app skips the second.
 
 ### Using the whole deck: please don't, unless you must
 

@@ -12,7 +12,7 @@ GPL-3.0 only.
 | `Program.cs`, `DeckController.cs`, `Installation.cs` | Start, the main loop, and where a copy keeps its files |
 | `Contracts/` | The library that plugins are built against. Changing it can break every plugin |
 | `PluginHosting/` | Loads and runs plugins, and checks them |
-| `Plugins/` | The plugins that come with the app |
+| `Plugins/` | The plugins that come with the app. The code of `NotepadTools` is in `Examples/` |
 | `Examples/` | The examples in the plugin guide. The tests build them, and compare them with the guide |
 | `SensorHelper/` | A separate program with administrator rights. Raise its `Version` with every change |
 | `Keys/`, `Devices/`, `Windows/`, `Weather/`, `Tray/` | Keys, the deck, Windows, weather, and the icon and settings window |
